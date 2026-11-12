@@ -4,6 +4,13 @@
 
 ---
 
+## 5.4.20 — Petits défauts de comportement ✅ (livrée le 2026-11-12)
+Demande : corrections de l'audit du 2026-11-12 (lecture du code, 4 défauts).
+- `DictationController.SecondPressStops` (pur, testé) : en mode maintien, une écoute lancée sans touche (menu de l'icône, double-clic ou menu de la pastille : `_listeningVk == 0`) s'arrête au 2e appui (raccourci ou menu) ; jusque-là seuls la pastille, Échap (texte perdu) ou la durée max l'arrêtaient. Appliqué à `ToggleDictation` et à `Activate` (assistant).
+- Fenêtre de réponse : `AnswerWindow.InsertRequested` porte la réponse affichée ; `InsertLastAnswer` ne lit plus `LastText`, qu'une dictée faite entre-temps remplaçait (le bouton « Insérer » collait alors la dictée).
+- `AudioCaptureService.IsLongSilence` (pur, testé) + `LastStopWasLongSilence` : un enregistrement d'au moins 1 s entièrement silencieux (micro coupé) lève « Aucun son capté… » (pastille rouge + bulle) au lieu de finir sans rien dire ; un appui bref reste muet.
+- `StartVoiceStyleAsync` : sort sans rien faire si un micro est encore en cours d'ouverture (Échap pendant l'ouverture lente d'un micro Bluetooth, puis style avec voix) ; le spinner restait sinon affiché et la sélection était capturée pour rien.
+
 ## 5.4.19 — Plus léger ✅ (livrée le 2026-10-17)
 Demande : corrections de l'audit du 2026-10-16, lot 4.
 - `Plume.csproj` : paquet `NAudio` remplacé par son sous-paquet `NAudio.WinMM` (le code n'utilise que `WaveInEvent`, `WaveOutEvent`, `WaveFormat`, `WaveFileReader`, `WaveInEventArgs`, `StoppedEventArgs`). Dépendances embarquées : `NAudio.Core` et `NAudio.WinMM` seulement. Exe publié : 1 303 662 → 989 051 octets (−314 611, −24,1 %).
