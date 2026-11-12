@@ -36,6 +36,10 @@ public partial class DictationController
                 StartListening(mode, vk, style);
                 if (_state == State.Listening) StartReleasePolling();
             }
+            // Écoute lancée sans touche (menu de la pastille) : aucun relâchement à surveiller, le nouvel
+            // appui arrête — même règle que la dictée (SecondPressStops).
+            else if (_state == State.Listening && mode == _mode && SecondPressStops(true, _listeningVk))
+                StopAndProcess();
         }
         else
         {
@@ -124,11 +128,13 @@ public partial class DictationController
     /// <summary>Insère la dernière réponse au curseur dans la fenêtre d'origine (non destructif :
     /// pas de Ctrl+C, pas de remplacement de sélection). Ferme la fenêtre en cas de succès.
     /// Jamais de crash : fenêtre disparue / presse-papiers verrouillé → message discret, fenêtre conservée.</summary>
-    private void InsertLastAnswer()
+    /// <param name="answer">Réponse affichée dans la fenêtre. Jamais <see cref="LastText"/> : une dictée faite
+    /// pendant que la fenêtre est ouverte le remplace, et « Insérer » collait alors la dictée.</param>
+    private void InsertLastAnswer(string answer)
     {
         try
         {
-            if (string.IsNullOrEmpty(LastText)) return;
+            if (string.IsNullOrEmpty(answer)) return;
 
             if (_agentOrigin == IntPtr.Zero || !IsWindow(_agentOrigin))
             {
@@ -139,7 +145,7 @@ public partial class DictationController
             // Restaure le presse-papiers courant après le collage (insertion transparente).
             var previous = ClipboardSnapshot.Capture();
 
-            if (_insertion.PasteAndRestore(LastText, _agentOrigin, previous))
+            if (_insertion.PasteAndRestore(answer, _agentOrigin, previous))
                 _answerWindow?.Close(); // succès → fermeture (Closed efface session + origine)
             else
                 _answerWindow?.ShowStatus("Insertion impossible (presse-papiers occupé).");

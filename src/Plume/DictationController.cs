@@ -188,12 +188,19 @@ public partial class DictationController : IDisposable
             case State.Listening:
                 // En MAINTIEN, l'arrêt se fait au relâchement de la touche (surveillance), PAS sur un nouvel
                 // appui : Windows renvoie une auto-répétition du raccourci tant que la touche est tenue, et la
-                // traiter comme « 2e appui » couperait l'écoute au bout de ~500 ms. On l'ignore donc en maintien.
-                if (!hold && _mode == Mode.Dictation) StopAndProcess();
+                // traiter comme « 2e appui » couperait l'écoute au bout de ~500 ms. On l'ignore donc en maintien,
+                // sauf si l'écoute a été lancée sans touche (menu) : voir SecondPressStops.
+                if (SecondPressStops(hold, _listeningVk) && _mode == Mode.Dictation) StopAndProcess();
                 break;
             case State.Working: break;
         }
     }
+
+    /// <summary>Vrai si un nouvel appui (raccourci ou menu) pendant l'écoute doit l'arrêter. En bascule : toujours.
+    /// En maintien : seulement si l'écoute a été lancée sans touche (menu de l'icône, pastille : vk = 0) — il n'y
+    /// a alors aucun relâchement à surveiller, et sans cela seuls la pastille, Échap (texte perdu) ou la durée
+    /// max pouvaient l'arrêter. Pur et testable.</summary>
+    public static bool SecondPressStops(bool holdMode, uint listeningVk) => !holdMode || listeningVk == 0;
 
     /// <summary>Arrête l'écoute en cours (dictée ou style avec voix) et lance le traitement, comme un second
     /// appui sur le raccourci. Utilisé par la pastille quand elle affiche le bouton Stop.</summary>

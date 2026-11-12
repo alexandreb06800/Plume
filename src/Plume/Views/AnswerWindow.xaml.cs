@@ -19,8 +19,9 @@ public partial class AnswerWindow : Window
 
     private const string DefaultHint = "Repose une question avec ton raccourci.";
 
-    /// <summary>Levé quand l'utilisateur clique « Insérer au curseur ». Le contrôleur fait le collage.</summary>
-    public event Action? InsertRequested;
+    /// <summary>Levé quand l'utilisateur clique « Insérer au curseur », avec la réponse affichée (brute).
+    /// Le contrôleur fait le collage.</summary>
+    public event Action<string>? InsertRequested;
 
     public AnswerWindow()
     {
@@ -40,7 +41,7 @@ public partial class AnswerWindow : Window
         };
 
         Hint.Text = DefaultHint;
-        InsertButton.Click += (_, _) => InsertRequested?.Invoke();
+        InsertButton.Click += (_, _) => InsertRequested?.Invoke(_lastAnswer);
         CopyButton.Click += (_, _) => CopyLastAnswer();
         CloseButton.Click += (_, _) => Close();
         // Échap ferme la fenêtre (et donc termine la conversation côté contrôleur).

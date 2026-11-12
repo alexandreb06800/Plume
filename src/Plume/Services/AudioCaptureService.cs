@@ -125,10 +125,24 @@ public class AudioCaptureService : IDisposable
         }
     }
 
+    /// <summary>Durée (s) à partir de laquelle un enregistrement entièrement silencieux est signalé à
+    /// l'utilisateur (micro coupé) : en dessous, c'est un appui bref ou accidentel, qui reste muet.</summary>
+    public const double LongSilenceSeconds = 1.0;
+
+    /// <summary>Vrai si le dernier <see cref="Stop"/> a jeté un enregistrement d'au moins
+    /// <see cref="LongSilenceSeconds"/> entièrement silencieux (micro coupé, mauvais périphérique).</summary>
+    public bool LastStopWasLongSilence { get; private set; }
+
+    /// <summary>Vrai si le PCM capté (16 kHz, 16 bits, mono) dure au moins <see cref="LongSilenceSeconds"/>
+    /// et ne contient aucun son. Pur et testable.</summary>
+    public static bool IsLongSilence(byte[] pcm)
+        => pcm.Length >= SampleRate * Channels * (Bits / 8) * LongSilenceSeconds && WavUtils.IsSilent(pcm);
+
     /// <summary>Arrête la capture et retourne le WAV (vide si silence/aucun son). Ne lève jamais :
     /// un micro débranché en pleine dictée (USB, Bluetooth) rend un tableau vide, pas une exception.</summary>
     public byte[] Stop()
     {
+        LastStopWasLongSilence = false;
         if (_waveIn is null || _buffer is null) return Array.Empty<byte>();
         // Désabonner AVANT StopRecording : un arrêt volontaire ne doit jamais se traduire par DeviceLost.
         try { _waveIn.RecordingStopped -= OnRecordingStopped; } catch { }
@@ -141,7 +155,12 @@ public class AudioCaptureService : IDisposable
 
         try
         {
-            if (pcm.Length == 0 || WavUtils.IsSilent(pcm)) return Array.Empty<byte>();
+            if (pcm.Length == 0) return Array.Empty<byte>();
+            if (WavUtils.IsSilent(pcm))
+            {
+                LastStopWasLongSilence = IsLongSilence(pcm);
+                return Array.Empty<byte>();
+            }
             return WavUtils.WriteWav(pcm, SampleRate, Bits, Channels);
         }
         catch { return Array.Empty<byte>(); }

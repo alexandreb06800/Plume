@@ -25,7 +25,10 @@ public partial class DictationController
                 _selection.RestoreClipboard(_commandSelection);
                 _commandSelection = null;
             }
-            SetVisual(DictationVisual.Idle);
+            // Silence complet sur une vraie durée = micro coupé ou mauvais périphérique : le dire, sinon la
+            // dictée semble ne pas marcher sans raison. Un appui bref reste muet.
+            if (_audio.LastStopWasLongSilence) ReportError("Aucun son capté : vérifie que ton micro n'est pas coupé.");
+            else SetVisual(DictationVisual.Idle);
             _activeStyle = null;
             _state = State.Idle;
             return;

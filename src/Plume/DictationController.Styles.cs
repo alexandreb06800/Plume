@@ -226,6 +226,10 @@ public partial class DictationController
     /// <summary>Style avec voix : capture la sélection (optionnelle), puis écoute une instruction dictée.</summary>
     private async Task StartVoiceStyleAsync(SelectionStyle style, IntPtr targetWindow = default)
     {
+        // Une ouverture de micro précédente est encore en cours (Échap pendant l'ouverture lente d'un micro
+        // Bluetooth) : StartListening refuserait l'écoute plus bas, après avoir affiché le spinner (jamais
+        // retiré) et capturé la sélection pour rien. On ne lance donc rien, comme le fait la dictée.
+        if (_micOpening) return;
         _state = State.Working;
         try
         {
