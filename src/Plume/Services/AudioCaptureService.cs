@@ -87,6 +87,17 @@ public class AudioCaptureService : IDisposable
         return list;
     }
 
+    /// <summary>Choix du menu « Microphone » : micro par défaut (nom null), périphériques présents, puis le micro
+    /// enregistré s'il est débranché, pour ne pas l'oublier au prochain enregistrement.</summary>
+    public static List<(string? Name, string Label)> InputChoices(IEnumerable<string> devices, string? saved)
+    {
+        var choices = new List<(string? Name, string Label)> { (null, "Micro par défaut Windows") };
+        foreach (var d in devices) choices.Add((d, d));
+        if (!string.IsNullOrWhiteSpace(saved) && !choices.Any(c => c.Name == saved))
+            choices.Add((saved, saved + " (débranché)"));
+        return choices;
+    }
+
     private static int ResolveDevice(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return 0; // périphérique par défaut

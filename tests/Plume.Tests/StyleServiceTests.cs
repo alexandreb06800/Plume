@@ -433,4 +433,39 @@ public class StyleServiceTests
         Assert.DoesNotContain("mon nom (", prompt); // les anciens défauts citaient le nom entre parenthèses
         Assert.Contains("N'écris JAMAIS mon nom ni mon prénom", prompt);
     }
+
+    // --- Audit du 2026-12-22, n° 15 : une saisie refusée ne modifie rien ---
+
+    [Theory]
+    [InlineData("Perso", "  ")]
+    [InlineData(" ", "nouveau prompt")]
+    public void ApplyEdit_NomOuPromptVide_RefuseSansRienModifier(string name, string prompt)
+    {
+        var style = new SelectionStyle { Id = "x", Name = "Avant", Prompt = "ancien prompt", Temperature = 0.2, Model = "m" };
+
+        var error = StyleService.ApplyEdit(style, name, prompt, true, true, 0.9, null);
+
+        Assert.NotNull(error);
+        Assert.Equal("Avant", style.Name);
+        Assert.Equal("ancien prompt", style.Prompt);
+        Assert.False(style.WithVoice);
+        Assert.False(style.ResultInWindow);
+        Assert.Equal(0.2, style.Temperature);
+        Assert.Equal("m", style.Model);
+    }
+
+    [Fact]
+    public void ApplyEdit_SaisieValide_ReporteTout_EtGardeWithVoiceSiNull()
+    {
+        var style = new SelectionStyle { Id = "x", Name = "Avant", Prompt = "p", WithVoice = true };
+
+        Assert.Null(StyleService.ApplyEdit(style, " Après ", "nouveau", null, true, 0.7, "mon/modele"));
+
+        Assert.Equal("Après", style.Name);
+        Assert.Equal("nouveau", style.Prompt);
+        Assert.True(style.WithVoice);
+        Assert.True(style.ResultInWindow);
+        Assert.Equal(0.7, style.Temperature);
+        Assert.Equal("mon/modele", style.Model);
+    }
 }

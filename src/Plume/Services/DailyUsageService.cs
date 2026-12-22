@@ -54,39 +54,65 @@ public static class DailyUsageService
 
     /// <summary>Lit, incrémente, purge et réécrit l'agrégat du jour, sous verrou : appelable depuis une tâche
     /// d'arrière-plan sans perdre de comptage si deux dictées se suivent de près. Ne lève jamais.</summary>
-    public static void RecordDictation(DateTime today, int words)
+    public static void RecordDictation(DateTime today, int words) => RecordDictation(today, words, FilePath);
+
+    /// <summary>Variante testable avec fichier explicite. Fichier occupé : cette dictée n'est pas comptée, mais
+    /// l'historique reste intact. Fichier cassé : une copie est gardée avant de repartir de zéro.</summary>
+    public static void RecordDictation(DateTime today, int words, string path)
     {
         lock (RecordLock)
         {
-            var days = Load();
+            Dictionary<string, DayUsage> days;
+            try { days = Read(path); }
+            catch (JsonException)
+            {
+                if (!KeepUnreadableCopy(path)) return;
+                days = new();
+            }
+            catch { return; }
             Record(days, today, words);
             Prune(days, today);
-            Save(days);
+            Save(days, path);
         }
     }
 
-    // --- Stockage (jamais de crash : fichier absent/corrompu => dico vide) ---
-
-    public static Dictionary<string, DayUsage> Load()
+    private static bool KeepUnreadableCopy(string path)
     {
         try
         {
-            if (!File.Exists(FilePath)) return new();
-            return JsonSerializer.Deserialize<Dictionary<string, DayUsage>>(File.ReadAllText(FilePath)) ?? new();
+            var name = "usage-daily.illisible-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".json";
+            File.Copy(path, Path.Combine(Path.GetDirectoryName(path)!, name), overwrite: true);
+            return true;
         }
+        catch { return false; }
+    }
+
+    // --- Stockage ---
+
+    /// <summary>Pour l'affichage seulement : fichier absent ou illisible => dico vide, jamais de crash.</summary>
+    public static Dictionary<string, DayUsage> Load()
+    {
+        try { return Read(FilePath); }
         catch { return new(); }
     }
 
-    public static void Save(Dictionary<string, DayUsage> days)
+    /// <summary>Fichier absent => dico vide ; occupé ou cassé => exception, pour ne jamais écraser l'historique.</summary>
+    private static Dictionary<string, DayUsage> Read(string path)
+    {
+        if (!File.Exists(path)) return new();
+        return JsonSerializer.Deserialize<Dictionary<string, DayUsage>>(ConfigService.ReadTextWithRetry(path)) ?? new();
+    }
+
+    private static void Save(Dictionary<string, DayUsage> days, string path)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // Écriture atomique : ce fichier est réécrit après CHAQUE dictée — un kill en pleine écriture
             // le corromprait et Load() repartirait de zéro (perte silencieuse de l'historique).
-            var tmp = FilePath + ".tmp";
+            var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(days));
-            File.Move(tmp, FilePath, overwrite: true);
+            File.Move(tmp, path, overwrite: true);
         }
         catch { /* disque plein / verrou : on n'écrase pas, on réessaiera à la prochaine dictée */ }
     }

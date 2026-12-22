@@ -119,7 +119,8 @@ public partial class App : Application
         // à chaque lancement — elle peut avoir été retirée (synchro OneDrive, sécurité, nettoyage) ou pointer
         // vers un chemin périmé. SetEnabled écrit toujours un chemin stable (exe installé si l'instance
         // courante tourne depuis OneDrive). Coût : une écriture registre, négligeable.
-        if (_config.StartWithWindows)
+        // Réglages illisibles pour le moment : les défauts en mémoire ne disent rien du vrai choix, on ne touche à rien.
+        if (_config.StartWithWindows && !_configService.SavesSuspended)
         {
             try { StartupService.SetEnabled(true, Environment.ProcessPath ?? ""); }
             catch { /* registre indisponible : on ne bloque jamais le démarrage */ }
@@ -136,6 +137,7 @@ public partial class App : Application
             {
                 StartupService.SetEnabled(enabled, Environment.ProcessPath ?? "");
                 _config!.StartWithWindows = enabled;
+                _settingsWindow?.RefreshStartup(enabled);
                 _configService!.Save(_config);
             },
             getLastText: () => _controller?.LastText);
@@ -182,6 +184,8 @@ public partial class App : Application
         else if (_configService.SavesSuspended)
             _tray.ShowBalloon("Plume",
                 "Réglages illisibles pour le moment : aucun changement ne sera enregistré avant le prochain démarrage de Plume.");
+        else if (_configService.UnreadableKeyMessage is { } cleIllisible)
+            _tray.ShowBalloon("Plume", cleIllisible);
 
         // Aucune clé configurée : premier contact — assistant de prise en main (V8-B). Une clé
         // présente = plus jamais affiché. Fenêtre créée à la demande uniquement : le démarrage
@@ -226,7 +230,7 @@ public partial class App : Application
             // L'onboarding a pu basculer CleanupModel vers un modèle Groq (config 100 % Groq). Les Réglages,
             // s'ils sont restés ouverts derrière, doivent relire la config : leur combo périmé réécraserait
             // sinon la bascule au prochain enregistrement, rebloquant la première dictée.
-            _settingsWindow?.RefreshModelCombos();
+            _settingsWindow?.RefreshAfterOnboarding();
         };
         _onboarding = win;
         win.Show();

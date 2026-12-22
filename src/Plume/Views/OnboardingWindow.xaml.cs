@@ -137,9 +137,10 @@ public partial class OnboardingWindow : Window
             // OpenRouter et bloquerait la première dictée de l'étape 3 — bascule sur le modèle Groq gratuit.
             _config.CleanupModel = ConfigService.CleanupModelUtilisable(
                 _config.CleanupModel, _configService.ResolveApiKey(_config) is not null);
-            try { _configService.Save(_config); } catch { /* disque indisponible : la clé reste en mémoire */ }
             _keyOk = true;
-            SetStatus(KeyStatus, "Clé valide ✓ — enregistrée.", ok: true);
+            if (_configService.TrySave(_config)) SetStatus(KeyStatus, "Clé valide ✓ — enregistrée.", ok: true);
+            else SetStatus(KeyStatus, "Clé valide, mais l'enregistrement a échoué : elle marche maintenant, "
+                + "il faudra la ressaisir au prochain démarrage de Plume.", ok: false);
         }
         catch (OpenRouterException ex) { SetStatus(KeyStatus, ex.Message, ok: false); }
         catch { SetStatus(KeyStatus, "Vérification impossible pour le moment.", ok: false); }

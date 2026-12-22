@@ -49,6 +49,7 @@ public partial class SettingsWindow : Window
         InitDictionnaire();
         InitStyles();
         InitAbout();
+        if (_configService.SavesSuspended) ShowSaveStatus(saved: false);
 
         // Navigation sidebar → bascule des panneaux.
         NavList.SelectionChanged += (_, _) =>
@@ -86,7 +87,7 @@ public partial class SettingsWindow : Window
         _config.AgentModel = ModelComboId(PanelGeneral.AgentModelBox.SelectedIndex); // modèle de l'assistant vocal (null = global)
         // _config.AgentHotkey est déjà posé par la capture / Effacer.
         _config.ThemeMode = PanelGeneral.ThemeBox.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "auto" };
-        _config.InputDevice = PanelGeneral.MicBox.SelectedIndex <= 0 ? null : PanelGeneral.MicBox.SelectedItem as string;
+        if (PanelGeneral.MicBox.SelectedIndex >= 0) _config.InputDevice = _micChoices[PanelGeneral.MicBox.SelectedIndex].Name;
         _config.Vocabulary = PanelDico.Vocabulary.ToList();
         _config.Replacements = PanelDico.GetReplacementRules();
         _config.LineBreakCommandsEnabled = PanelDico.LineBreakCommandsEnabled;
@@ -112,9 +113,19 @@ public partial class SettingsWindow : Window
         BuildConfigFromUi();
         try { StartupService.SetEnabled(_config.StartWithWindows, Environment.ProcessPath ?? ""); }
         catch { /* registre indisponible : on ne bloque jamais */ }
-        _configService.Save(_config);
+        ShowSaveStatus(_configService.TrySave(_config));
         _onSaved(_config);
         RefreshCleanupKeyHint();
+    }
+
+    /// <summary>Pied de fenêtre : dit si le dernier changement est sur le disque ou seulement en mémoire.</summary>
+    private void ShowSaveStatus(bool saved)
+    {
+        SaveStatus.Text = saved ? "Enregistré automatiquement"
+            : _configService.SavesSuspended ? "Non enregistré : fichier de réglages occupé au démarrage. Relance Plume."
+            : "Échec de l'enregistrement : ce changement sera perdu à la fermeture de Plume.";
+        SaveStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty,
+            saved ? "TertiaryBrush" : "ErrorBrush");
     }
 
     /// <summary>Rafraîchit le pied de sidebar (temps gagné + détail) selon la période choisie (Sem/Mois/Tot).

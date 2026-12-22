@@ -78,4 +78,16 @@ public static class ModelCatalog
     /// <summary>Entrée correspondant à l'id, ou null si inconnu (= modèle personnalisé).</summary>
     public static ModelInfo? Find(string id)
         => Stt.Concat(Cleanup).FirstOrDefault(m => m.Id == id);
+
+    /// <summary>Id à enregistrer pour une liste modifiable. L'élément choisi passe avant le texte : quand la liste
+    /// signale un nouveau choix, son texte affiche encore l'ancien. Sans élément : nom ou id connu, sinon id
+    /// personnalisé saisi, sinon <paramref name="fallback"/>.</summary>
+    public static string ResolveSelection(ModelInfo? selected, string? text, IReadOnlyList<ModelInfo> catalog, string fallback)
+    {
+        if (selected is not null) return selected.Id;
+        var t = (text ?? "").Trim();
+        var connu = catalog.FirstOrDefault(m => m.DisplayName == t) ?? catalog.FirstOrDefault(m => m.Id == t);
+        if (connu is not null) return connu.Id;
+        return t.Length > 0 ? t : fallback;
+    }
 }

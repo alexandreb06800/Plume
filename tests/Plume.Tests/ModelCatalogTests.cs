@@ -103,4 +103,49 @@ public class ModelCatalogTests
     [InlineData(null)]
     public void ReplacementFor_ModeleActifOuInconnu_Null(string? id)
         => Assert.Null(ModelCatalog.ReplacementFor(id));
+
+    // --- Audit du 2026-12-22, n° 12 : l'élément choisi passe avant le texte affiché ---
+
+    [Fact]
+    public void ResolveSelection_CouvreElementTexteEtRepli()
+    {
+        var cat = ModelCatalog.Cleanup;
+        Assert.Equal(cat[1].Id, ModelCatalog.ResolveSelection(cat[1], cat[0].DisplayName, cat, "repli"));
+        Assert.Equal(cat[0].Id, ModelCatalog.ResolveSelection(null, cat[0].DisplayName, cat, "repli"));
+        Assert.Equal(cat[0].Id, ModelCatalog.ResolveSelection(null, cat[0].Id, cat, "repli"));
+        Assert.Equal("mon/modele", ModelCatalog.ResolveSelection(null, " mon/modele ", cat, "repli"));
+        Assert.Equal("repli", ModelCatalog.ResolveSelection(null, "", cat, "repli"));
+    }
+
+    /// <summary>Vraie liste WPF modifiable, réglée comme dans les Réglages : l'id est bon dès SelectionChanged, et un
+    /// id personnalisé posé ensuite n'est pas masqué par l'ancien élément.</summary>
+    [Fact]
+    public void ResolveSelection_SurUneVraieListe_SuitLeChoixPuisLIdPersonnalise()
+    {
+        var cat = ModelCatalog.Cleanup;
+        string? pendantLeChoix = null, apresTexte = null;
+        Exception? erreur = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var combo = new System.Windows.Controls.ComboBox { IsEditable = true, ItemsSource = cat };
+                System.Windows.Controls.TextSearch.SetTextPath(combo, "DisplayName");
+                string Lire() => ModelCatalog.ResolveSelection(combo.SelectedItem as ModelInfo, combo.Text, cat, "repli");
+                combo.SelectedItem = cat[0];
+                combo.SelectionChanged += (_, _) => pendantLeChoix ??= Lire();
+                combo.SelectedItem = cat[1];
+                combo.Text = "mon/modele";
+                apresTexte = Lire();
+            }
+            catch (Exception ex) { erreur = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(erreur);
+        Assert.Equal(cat[1].Id, pendantLeChoix);
+        Assert.Equal("mon/modele", apresTexte);
+    }
 }

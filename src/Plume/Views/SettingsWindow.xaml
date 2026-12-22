@@ -89,7 +89,7 @@
 
             <!-- Pied : enregistrement automatique -->
             <Border Grid.Row="1" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="0,1,0,0" Padding="20,10">
-                <TextBlock Text="Enregistré automatiquement" Foreground="{DynamicResource TertiaryBrush}"
+                <TextBlock x:Name="SaveStatus" Text="Enregistré automatiquement" TextWrapping="Wrap" Foreground="{DynamicResource TertiaryBrush}"
                            FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Border>
         </Grid>

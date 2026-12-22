@@ -103,6 +103,22 @@ public static class StyleService
         }
     }
 
+    /// <summary>Reporte les champs de l'éditeur dans le style. Nom ou prompt vide : renvoie le message d'erreur FR
+    /// et ne modifie rien ; sinon null. <paramref name="withVoice"/> null = réglage conservé.</summary>
+    public static string? ApplyEdit(SelectionStyle style, string name, string prompt, bool? withVoice,
+        bool resultInWindow, double temperature, string? model)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Donne un nom au style.";
+        if (string.IsNullOrWhiteSpace(prompt)) return "Le prompt ne peut pas être vide.";
+        style.Name = name.Trim();
+        style.Prompt = prompt;
+        style.WithVoice = withVoice ?? style.WithVoice;
+        style.ResultInWindow = resultInWindow;
+        style.Temperature = temperature;
+        style.Model = model;
+        return null;
+    }
+
     /// <summary>Styles visibles à afficher dans le menu, favoris d'abord (ordre stable).</summary>
     public static (IReadOnlyList<SelectionStyle> Favorites, IReadOnlyList<SelectionStyle> Others) MenuOrder(
         IEnumerable<SelectionStyle> styles)

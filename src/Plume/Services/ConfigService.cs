@@ -32,53 +32,113 @@ public class ConfigService
     /// <summary>Copie faite au dernier <see cref="Load"/> d'un config.json illisible (JSON cassé), sinon null.</summary>
     public string? RecoveryBackupPath { get; private set; }
 
-    /// <summary>Vrai si config.json existe mais n'a pu être ni lu ni copié (verrouillé par un antivirus, une
-    /// synchronisation…) : <see cref="Save"/> ne fait alors plus rien jusqu'au redémarrage.</summary>
+    /// <summary>Vrai si config.json existe mais n'a pas pu être lu (occupé par un antivirus, une
+    /// synchronisation…), ou s'il est cassé et impossible à copier : <see cref="Save"/> ne fait alors plus rien
+    /// jusqu'au redémarrage.</summary>
     public bool SavesSuspended { get; private set; }
+
+    // Clés chiffrées que Windows n'a pas su déchiffrer au dernier Load : réécrites telles quelles par Save tant
+    // qu'aucune nouvelle clé n'est saisie.
+    private string? _unreadableOpenRouterKey;
+    private string? _unreadableGroqKey;
+
+    /// <summary>Message FR si une clé enregistrée n'a pas pu être déchiffrée au dernier <see cref="Load"/>, sinon null.</summary>
+    public string? UnreadableKeyMessage
+    {
+        get
+        {
+            var noms = (_unreadableGroqKey, _unreadableOpenRouterKey) switch
+            {
+                (null, null) => null,
+                (_, null) => "Clé Groq illisible",
+                (null, _) => "Clé OpenRouter illisible",
+                _ => "Clés Groq et OpenRouter illisibles"
+            };
+            return noms is null ? null : noms + " sur ce PC : à ressaisir dans les paramètres.";
+        }
+    }
 
     public AppConfig Load()
     {
-        AppConfig cfg;
+        RecoveryBackupPath = null;
+        SavesSuspended = false;
+        var cfg = AppConfig.CreateDefault();
         bool? legacyCleanup = null;
+        string? json = null;
         try
         {
-            if (File.Exists(ConfigPath))
-            {
-                var json = File.ReadAllText(ConfigPath);
-                cfg = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? throw new JsonException("config.json vide");
-                legacyCleanup = ReadLegacyCleanupEnabled(json);
-            }
-            else
-            {
-                cfg = AppConfig.CreateDefault();
-            }
+            if (File.Exists(ConfigPath)) json = ReadTextWithRetry(ConfigPath);
         }
         catch
         {
-            // Fichier corrompu ou illisible : on repart des défauts, jamais de crash.
-            cfg = AppConfig.CreateDefault();
-            KeepUnreadableCopy();
+            // Fichier occupé : son contenu est sans doute sain. Défauts en mémoire seulement, jamais sur le disque.
+            SavesSuspended = true;
         }
 
-        cfg.OpenRouterApiKey = Unprotect(cfg.OpenRouterApiKey);
-        cfg.GroqApiKey = Unprotect(cfg.GroqApiKey);
+        if (json is not null)
+        {
+            try
+            {
+                cfg = JsonSerializer.Deserialize<AppConfig>(json, JsonOpts) ?? throw new JsonException("config.json vide");
+                legacyCleanup = ReadLegacyCleanupEnabled(json);
+            }
+            catch
+            {
+                // JSON cassé : on repart des défauts, jamais de crash.
+                cfg = AppConfig.CreateDefault();
+                KeepUnreadableCopy();
+            }
+        }
+
+        cfg.OpenRouterApiKey = Unprotect(cfg.OpenRouterApiKey, out _unreadableOpenRouterKey);
+        cfg.GroqApiKey = Unprotect(cfg.GroqApiKey, out _unreadableGroqKey);
+        RemoveNullEntries(cfg);
         StyleService.Normalize(cfg, legacyCleanup);
         MigrateRetiredModels(cfg);
         MigrateBadgePosition(cfg);
         return cfg;
     }
 
+    private const int ReadAttempts = 5;
+    private const int ReadRetryDelayMs = 100;
+
+    /// <summary>Lit un fichier en réessayant s'il est occupé (5 essais, 0,4 s au pire ; aucun délai si le premier
+    /// réussit). Lève la dernière exception si le fichier reste occupé.</summary>
+    internal static string ReadTextWithRetry(string path)
+    {
+        for (int essai = 1; ; essai++)
+        {
+            try { return File.ReadAllText(path); }
+            catch (Exception ex) when (essai < ReadAttempts && ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(ReadRetryDelayMs);
+            }
+        }
+    }
+
+    /// <summary>Retire les listes et éléments <c>null</c> d'un config.json modifié à la main : ils feraient échouer
+    /// la suite du chargement, puis la dictée.</summary>
+    private static void RemoveNullEntries(AppConfig cfg)
+    {
+        (cfg.SelectionStyles ??= new()).RemoveAll(s => s is null);
+        (cfg.Profiles ??= new()).RemoveAll(p => p is null);
+        (cfg.Vocabulary ??= new()).RemoveAll(v => v is null);
+        (cfg.Replacements ??= new()).RemoveAll(r => r is null);
+        cfg.BadgePositions ??= new();
+        foreach (var ecran in cfg.BadgePositions.Where(p => p.Value is null).Select(p => p.Key).ToList())
+            cfg.BadgePositions.Remove(ecran);
+        if (cfg.Hotkey is not null) (cfg.Hotkey.Modifiers ??= new()).RemoveAll(m => m is null);
+        if (cfg.AgentHotkey is not null) (cfg.AgentHotkey.Modifiers ??= new()).RemoveAll(m => m is null);
+    }
+
     /// <summary>Garde une copie du config.json illisible avant que les défauts ne l'écrasent (la première
     /// sauvegarde venue, ex. les statistiques après la dictée suivante, effacerait sinon styles, vocabulaire et
-    /// règles). Si la copie échoue aussi (fichier verrouillé), les sauvegardes sont suspendues jusqu'au
+    /// règles). Si la copie échoue (disque plein, fichier verrouillé), les sauvegardes sont suspendues jusqu'au
     /// redémarrage : l'original ne doit jamais être écrasé par des défauts.</summary>
     private void KeepUnreadableCopy()
     {
-        RecoveryBackupPath = null;
-        SavesSuspended = false;
         try
         {
-            if (!File.Exists(ConfigPath)) return;
             var copy = Path.Combine(_dir,
                 "config.illisible-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".json");
             File.Copy(ConfigPath, copy, overwrite: true);
@@ -100,9 +160,11 @@ public class ConfigService
 
     /// <summary>V8-H1 : déchiffre une clé API stockée (préfixe <c>enc:</c>). Une valeur sans préfixe est
     /// une ancienne config en clair (migration transparente) et est retournée telle quelle. Un blob
-    /// illisible (autre machine/profil Windows, ou corrompu) rend la clé considérée absente — jamais de crash.</summary>
-    private static string? Unprotect(string? stored)
+    /// illisible (autre machine/profil Windows, ou corrompu) rend la clé considérée absente — jamais de crash —
+    /// et ressort dans <paramref name="unreadable"/> pour ne pas être effacé du disque.</summary>
+    private static string? Unprotect(string? stored, out string? unreadable)
     {
+        unreadable = null;
         if (stored is null || !stored.StartsWith("enc:", StringComparison.Ordinal)) return stored;
         try
         {
@@ -112,6 +174,7 @@ public class ConfigService
         }
         catch
         {
+            unreadable = stored;
             return null;
         }
     }
@@ -151,6 +214,15 @@ public class ConfigService
         return null;
     }
 
+    /// <summary>Comme <see cref="Save"/>, sans jamais lever : faux si rien n'a été écrit (sauvegardes suspendues,
+    /// disque plein, fichier verrouillé), pour que l'écran puisse le dire.</summary>
+    public bool TrySave(AppConfig config)
+    {
+        if (SavesSuspended) return false;
+        try { Save(config); return true; }
+        catch { return false; }
+    }
+
     public void Save(AppConfig config)
     {
         // Le fichier d'origine, illisible et non copié, ne doit jamais être écrasé par des défauts.
@@ -162,8 +234,8 @@ public class ConfigService
             // V8-H1 : les clés API sont chiffrées sur disque ; l'objet en mémoire (config) n'est jamais
             // muté, les services qui le tiennent continuent de voir les clés en clair.
             var node = JsonNode.Parse(json)!.AsObject();
-            node["openRouterApiKey"] = Protect(config.OpenRouterApiKey);
-            node["groqApiKey"] = Protect(config.GroqApiKey);
+            node["openRouterApiKey"] = string.IsNullOrEmpty(config.OpenRouterApiKey) ? _unreadableOpenRouterKey : Protect(config.OpenRouterApiKey);
+            node["groqApiKey"] = string.IsNullOrEmpty(config.GroqApiKey) ? _unreadableGroqKey : Protect(config.GroqApiKey);
             // Écriture atomique : jamais de config.json tronqué si le process est tué en pleine écriture
             // (Load repartirait silencieusement des défauts, clés API comprises).
             var tmp = ConfigPath + ".tmp";

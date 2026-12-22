@@ -67,12 +67,8 @@ public partial class SettingsWindow
             || _editingStyle.Model != ModelComboId(PanelStyle.StyleModelBox.SelectedIndex);
         if (!changed) return;
 
-        _editingStyle.Name = name;
-        _editingStyle.Prompt = prompt;
-        _editingStyle.WithVoice = withVoice;
-        _editingStyle.ResultInWindow = PanelStyle.StyleWindowBox.IsChecked == true;
-        _editingStyle.Temperature = PanelStyle.StyleTempSlider.Value;
-        _editingStyle.Model = ModelComboId(PanelStyle.StyleModelBox.SelectedIndex);
+        StyleService.ApplyEdit(_editingStyle, name, prompt, withVoice, PanelStyle.StyleWindowBox.IsChecked == true,
+            PanelStyle.StyleTempSlider.Value, ModelComboId(PanelStyle.StyleModelBox.SelectedIndex));
         RefreshStyleRow(_editingStyle);
         Persist();
     }
@@ -124,18 +120,15 @@ public partial class SettingsWindow
     private void SaveStyle()
     {
         if (_editingStyle is null) return;
-        _editingStyle.Name = PanelStyle.StyleNameBox.Text.Trim();
-        _editingStyle.Prompt = PanelStyle.StylePromptBox.Text;
         // La case est masquée pour tout style qui n'écoute pas déjà une instruction dictée : dans ce cas,
         // on ne lit pas sa valeur et WithVoice garde son état actuel (false pour un style normal/nouveau).
-        if (PanelStyle.StyleWithVoiceRow.Visibility == Visibility.Visible)
-            _editingStyle.WithVoice = PanelStyle.StyleWithVoiceBox.IsChecked == true;
-        _editingStyle.ResultInWindow = PanelStyle.StyleWindowBox.IsChecked == true;
-        _editingStyle.Temperature = PanelStyle.StyleTempSlider.Value;
-        _editingStyle.Model = ModelComboId(PanelStyle.StyleModelBox.SelectedIndex);
-
-        if (string.IsNullOrWhiteSpace(_editingStyle.Name)) { PanelStyle.StyleFormError.Text = "Donne un nom au style."; return; }
-        if (string.IsNullOrWhiteSpace(_editingStyle.Prompt)) { PanelStyle.StyleFormError.Text = "Le prompt ne peut pas être vide."; return; }
+        bool? withVoice = PanelStyle.StyleWithVoiceRow.Visibility == Visibility.Visible
+            ? PanelStyle.StyleWithVoiceBox.IsChecked == true
+            : null;
+        var error = StyleService.ApplyEdit(_editingStyle, PanelStyle.StyleNameBox.Text, PanelStyle.StylePromptBox.Text,
+            withVoice, PanelStyle.StyleWindowBox.IsChecked == true, PanelStyle.StyleTempSlider.Value,
+            ModelComboId(PanelStyle.StyleModelBox.SelectedIndex));
+        if (error is not null) { PanelStyle.StyleFormError.Text = error; return; }
 
         _draftStyle = null;
         PanelStyle.StyleFormError.Text = "";

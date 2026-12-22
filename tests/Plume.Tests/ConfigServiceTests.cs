@@ -474,4 +474,123 @@ public class ConfigServiceTests
         Assert.Null(svc.RecoveryBackupPath);
         Assert.False(svc.SavesSuspended);
     }
+
+    // --- Audit du 2026-12-22 : n° 10, 27, 29, 30 ---
+
+    [Fact]
+    public void Load_FichierOccupeEnEcriturePartagee_GardeSonContenuApresUneSauvegarde()
+    {
+        var svc = NewServiceInTemp(out var dir);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(svc.ConfigPath, "{\"sttModel\":\"original\"}");
+
+        AppConfig lu;
+        // Partage lecture + écriture : la lecture échoue, mais une copie réussirait (le cas du n° 10).
+        using (new FileStream(svc.ConfigPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            lu = svc.Load();
+        svc.Save(lu);
+
+        Assert.True(svc.SavesSuspended);
+        Assert.Null(svc.RecoveryBackupPath);
+        Assert.Equal("{\"sttModel\":\"original\"}", File.ReadAllText(svc.ConfigPath));
+    }
+
+    [Fact]
+    public async Task Load_FichierOccupeUnInstant_EstLuAuNouvelEssai()
+    {
+        var svc = NewServiceInTemp(out var dir);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(svc.ConfigPath, "{\"sttModel\":\"original\"}");
+
+        var verrou = new FileStream(svc.ConfigPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var liberation = Task.Run(() => { Thread.Sleep(50); verrou.Dispose(); });
+        var lu = svc.Load();
+        await liberation;
+
+        Assert.Equal("original", lu.SttModel);
+        Assert.False(svc.SavesSuspended);
+    }
+
+    [Fact]
+    public void TrySave_DitSiLeFichierEstEcrit()
+    {
+        var svc = NewServiceInTemp(out _);
+        var cfg = AppConfig.CreateDefault();
+        Assert.True(svc.TrySave(cfg));
+
+        using (new FileStream(svc.ConfigPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.False(svc.TrySave(cfg)); // échec d'écriture, sans exception
+
+        using (new FileStream(svc.ConfigPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            svc.Load();
+        Assert.False(svc.TrySave(cfg)); // sauvegardes suspendues
+    }
+
+    [Fact]
+    public void Load_NullDansLesListes_GardeLeReste()
+    {
+        var svc = NewServiceInTemp(out var dir);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(svc.ConfigPath, """
+        {
+          "builtInStylesSeeded": true,
+          "vocabulary": ["SFTP", null],
+          "replacements": [null, { "from": "a", "to": "b" }],
+          "selectionStyles": [null, { "id": "perso", "name": "Perso", "prompt": "p" }],
+          "profiles": [null],
+          "badgePositions": { "ecran1": null, "ecran2": { "x": 1, "y": 2 } },
+          "hotkey": { "modifiers": ["Ctrl", null], "key": "J" },
+          "agentHotkey": { "modifiers": null, "key": "F9" }
+        }
+        """);
+
+        var cfg = svc.Load();
+
+        Assert.Null(svc.RecoveryBackupPath);
+        Assert.Equal("SFTP", Assert.Single(cfg.Vocabulary));
+        Assert.Equal("a", Assert.Single(cfg.Replacements).From);
+        Assert.Equal("perso", Assert.Single(cfg.SelectionStyles).Id);
+        Assert.Equal("ecran2", Assert.Single(cfg.BadgePositions).Key);
+        Assert.Equal("Ctrl", Assert.Single(cfg.Hotkey.Modifiers));
+        Assert.Empty(cfg.AgentHotkey!.Modifiers);
+    }
+
+    [Fact]
+    public void Load_ListesNulles_DeviennentVides()
+    {
+        var svc = NewServiceInTemp(out var dir);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(svc.ConfigPath,
+            "{\"vocabulary\":null,\"replacements\":null,\"selectionStyles\":null,\"badgePositions\":null}");
+
+        var cfg = svc.Load();
+
+        Assert.Empty(cfg.Vocabulary);
+        Assert.Empty(cfg.Replacements);
+        Assert.Empty(cfg.BadgePositions);
+        Assert.Equal(6, cfg.SelectionStyles.Count);
+    }
+
+    [Fact]
+    public void Save_CleIndechiffrable_ResteSurLeDisqueJusquALaNouvelleSaisie()
+    {
+        const string illisible = "enc:ceci-n-est-pas-un-blob-chiffre-valide";
+        var svc = NewServiceInTemp(out var dir);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(svc.ConfigPath, "{\"groqApiKey\":\"" + illisible + "\"}");
+
+        var cfg = svc.Load();
+        Assert.Null(cfg.GroqApiKey);
+        Assert.Contains("Groq", svc.UnreadableKeyMessage);
+        Assert.DoesNotContain("OpenRouter", svc.UnreadableKeyMessage);
+
+        svc.Save(cfg);
+        Assert.Contains(illisible, File.ReadAllText(svc.ConfigPath));
+
+        cfg.GroqApiKey = "nouvelle-cle-factice";
+        svc.Save(cfg);
+        Assert.DoesNotContain(illisible, File.ReadAllText(svc.ConfigPath));
+        Assert.Equal("nouvelle-cle-factice", svc.Load().GroqApiKey);
+        Assert.Null(svc.UnreadableKeyMessage);
+    }
 }

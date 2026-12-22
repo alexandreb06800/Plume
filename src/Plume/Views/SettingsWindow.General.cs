@@ -14,6 +14,7 @@ public partial class SettingsWindow
     private bool _capturingDictation; // capture du raccourci de dictée
     private bool _capturingAgent;
     private System.Windows.Threading.DispatcherTimer? _copyTimer;
+    private List<(string? Name, string Label)> _micChoices = new(); // même ordre que MicBox
 
     private void InitGeneral()
     {
@@ -44,15 +45,7 @@ public partial class SettingsWindow
         PopulateModelCombo(PanelGeneral.AgentModelBox);
         PanelGeneral.AgentModelBox.SelectedIndex = ModelComboIndex(_config.AgentModel);
 
-        // Micro : « par défaut » + périphériques détectés.
-        PanelGeneral.MicBox.Items.Add("Micro par défaut Windows");
-        foreach (var d in AudioCaptureService.ListInputDevices()) PanelGeneral.MicBox.Items.Add(d);
-        PanelGeneral.MicBox.SelectedIndex = 0;
-        if (!string.IsNullOrWhiteSpace(_config.InputDevice))
-        {
-            var idx = PanelGeneral.MicBox.Items.IndexOf(_config.InputDevice);
-            if (idx >= 0) PanelGeneral.MicBox.SelectedIndex = idx;
-        }
+        PopulateMicBox();
 
         // Général — Dictée.
         PanelGeneral.DictationPromptBox.Text = _config.DictationPrompt;
@@ -62,7 +55,12 @@ public partial class SettingsWindow
         PanelGeneral.DictationHotkeyButton.Click += (_, _) => StartDictationCapture();
         PanelGeneral.DictationResetButton.Click += (_, _) => { PanelGeneral.DictationPromptBox.Text = StyleCatalog.DictationPrompt; Persist(); };
         PanelGeneral.DictationPromptBox.LostFocus += (_, _) => Persist();
-        PanelGeneral.DictationTempSlider.ValueChanged += (_, _) => { PanelGeneral.DictationTempValue.Text = PanelGeneral.DictationTempSlider.Value.ToString("0.0"); };
+        PanelGeneral.DictationTempSlider.ValueChanged += (_, _) =>
+        {
+            PanelGeneral.DictationTempValue.Text = PanelGeneral.DictationTempSlider.Value.ToString("0.0");
+            // Clavier : enregistré tout de suite. Souris : une seule fois, au relâchement (ci-dessous).
+            if (Mouse.LeftButton != MouseButtonState.Pressed) Persist();
+        };
         PanelGeneral.DictationTempSlider.PreviewMouseUp += (_, _) => Persist();
         PanelGeneral.ShowBadgeBox.IsChecked = _config.ShowBadge;
         PanelGeneral.ShowBadgeBox.Checked += (_, _) => Persist();
@@ -102,7 +100,13 @@ public partial class SettingsWindow
         PanelGeneral.TickSoundsBox.Unchecked += (_, _) => Persist();
         PanelGeneral.StartTickBox.SelectionChanged += (_, _) => Persist();
         PanelGeneral.EndTickBox.SelectionChanged += (_, _) => Persist();
-        PanelGeneral.DiagLogBox.Checked += (_, _) => Persist();
+        PanelGeneral.DiagLogBox.Checked += (_, _) =>
+        {
+            Persist();
+            // Première ligne écrite tout de suite : le fichier existe, « Ouvrir le journal » devient utilisable.
+            new DiagLogService().WriteNow("Journal activé");
+            PanelGeneral.OpenDiagLogButton.IsEnabled = System.IO.File.Exists(diagLogPath);
+        };
         PanelGeneral.DiagLogBox.Unchecked += (_, _) => Persist();
         PanelGeneral.AgentEnabledBox.Checked += (_, _) => Persist();
         PanelGeneral.AgentEnabledBox.Unchecked += (_, _) => Persist();
@@ -111,6 +115,26 @@ public partial class SettingsWindow
         PanelGeneral.AgentHotkeyClearButton.Click += (_, _) => ClearAgentHotkey();
         PanelGeneral.ApiKeyBox.LostFocus += (_, _) => SaveApiKeyIfPresent();
         PanelGeneral.GroqKeyBox.LostFocus += (_, _) => SaveGroqKeyIfPresent();
+        Deactivated += (_, _) => SavePendingInput();
+    }
+
+    /// <summary>Passage à une autre application : LostFocus ne se déclenche pas (le champ garde le focus dans sa
+    /// fenêtre), une clé ou un prompt juste saisi serait donc ignoré par la dictée suivante.</summary>
+    private void SavePendingInput()
+    {
+        SaveApiKeyIfPresent();
+        SaveGroqKeyIfPresent();
+        if (PanelGeneral.DictationPromptBox.Text != _config.DictationPrompt) Persist();
+    }
+
+    /// <summary>Remplit le menu « Microphone » et sélectionne le micro enregistré, même débranché.</summary>
+    private void PopulateMicBox()
+    {
+        _micChoices = AudioCaptureService.InputChoices(AudioCaptureService.ListInputDevices(), _config.InputDevice);
+        PanelGeneral.MicBox.Items.Clear();
+        foreach (var c in _micChoices) PanelGeneral.MicBox.Items.Add(c.Label);
+        var saved = string.IsNullOrWhiteSpace(_config.InputDevice) ? null : _config.InputDevice;
+        PanelGeneral.MicBox.SelectedIndex = _micChoices.FindIndex(c => c.Name == saved);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -186,6 +210,12 @@ public partial class SettingsWindow
 
     private void StartDictationCapture()
     {
+        if (_capturingAgent) // une seule capture à la fois, sinon la touche suivante serait avalée
+        {
+            _capturingAgent = false;
+            RefreshAgentHotkeyButton();
+            PanelGeneral.AgentHotkeyError.Text = "";
+        }
         _capturingDictation = true;
         PanelGeneral.DictationHotkeyButton.Content = "Appuyez sur la combinaison…";
         PanelGeneral.DictationHotkeyError.Text = "";
@@ -197,6 +227,12 @@ public partial class SettingsWindow
 
     private void StartAgentCapture()
     {
+        if (_capturingDictation)
+        {
+            _capturingDictation = false;
+            RefreshDictationHotkeyButton();
+            PanelGeneral.DictationHotkeyError.Text = "";
+        }
         _capturingAgent = true;
         PanelGeneral.AgentHotkeyButton.Content = "Appuyez sur la combinaison…";
         PanelGeneral.AgentHotkeyError.Text = "";
@@ -419,11 +455,12 @@ public partial class SettingsWindow
         return idx >= 0 ? idx : 1; // 1 = 60 s
     }
 
-    /// <summary>Relit les combos de modèles depuis la config. Nécessaire parce que l'onboarding (« Revoir la
+    /// <summary>Relit les modèles et le micro depuis la config. Nécessaire parce que l'onboarding (« Revoir la
     /// prise en main », ouvert PAR-DESSUS les Réglages) partage la même instance d'AppConfig et peut basculer
-    /// CleanupModel vers un modèle Groq gratuit. Sans ce rafraîchissement, le combo resté périmé réécrasait la
-    /// bascule au prochain Persist() — n'importe quel changement de réglage rebloquait alors la dictée.</summary>
-    public void RefreshModelCombos()
+    /// CleanupModel vers un modèle Groq gratuit, ou changer le micro. Sans ce rafraîchissement, le combo resté
+    /// périmé réécrasait la bascule au prochain Persist() — n'importe quel changement de réglage rebloquait alors
+    /// la dictée.</summary>
+    public void RefreshAfterOnboarding()
     {
         bool wasLoaded = _loaded;
         _loaded = false; // SelectedItem déclenche SelectionChanged → Persist() : parasite ici
@@ -431,9 +468,20 @@ public partial class SettingsWindow
         {
             SetComboModel(PanelGeneral.SttCombo, _config.SttModel, ModelCatalog.Stt);
             SetComboModel(PanelGeneral.CleanupCombo, _config.CleanupModel, ModelCatalog.Cleanup);
+            PopulateMicBox();
         }
         finally { _loaded = wasLoaded; }
         RefreshCleanupKeyHint(); // la clé demandée dépend du modèle de nettoyage, qui a pu changer
+    }
+
+    /// <summary>« Démarrer avec Windows » changé dans le menu de l'icône : la case suit, sinon le prochain
+    /// enregistrement des Réglages annulerait ce choix.</summary>
+    public void RefreshStartup(bool enabled)
+    {
+        bool wasLoaded = _loaded;
+        _loaded = false;
+        try { PanelGeneral.StartupBox.IsChecked = enabled; }
+        finally { _loaded = wasLoaded; }
     }
 
     /// <summary>Pré-sélectionne le modèle connu, ou affiche l'id custom dans le champ éditable.</summary>
@@ -445,17 +493,10 @@ public partial class SettingsWindow
         else combo.Text = currentId;                       // id personnalisé saisi
     }
 
-    /// <summary>Résout l'id à enregistrer : nom connu → id, sinon texte libre (custom), sinon repli.</summary>
+    /// <summary>Id à enregistrer pour une liste de modèles, voir <see cref="ModelCatalog.ResolveSelection"/>.</summary>
     private static string ResolveComboModel(System.Windows.Controls.ComboBox combo,
         IReadOnlyList<ModelInfo> catalog, string fallback)
-    {
-        var t = (combo.Text ?? "").Trim();
-        var byName = catalog.FirstOrDefault(m => m.DisplayName == t);
-        if (byName is not null) return byName.Id;
-        var byId = catalog.FirstOrDefault(m => m.Id == t);
-        if (byId is not null) return byId.Id;
-        return t.Length > 0 ? t : fallback;
-    }
+        => ModelCatalog.ResolveSelection(combo.SelectedItem as ModelInfo, combo.Text, catalog, fallback);
 
     // --- Choix du modèle IA (styles + assistant vocal) : « Par défaut (nettoyage) » + catalogue de nettoyage ---
     private static void PopulateModelCombo(System.Windows.Controls.ComboBox combo)
