@@ -120,17 +120,37 @@ public class CleanupService
 
         try
         {
-            using var doc = JsonDocument.Parse(body);
-            var content = doc.RootElement
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
-            content = StripReasoning(content);
-            if (!string.IsNullOrWhiteSpace(content)) return content!;
+            var content = ReadCompletion(body);
+            if (!string.IsNullOrWhiteSpace(content)) return content;
         }
-        catch { /* tombe dans l'erreur ci-dessous */ }
+        catch (Exception ex) when (ex is not OpenRouterException) { /* tombe dans l'erreur ci-dessous */ }
         throw new OpenRouterException("Réponse de nettoyage inattendue.");
+    }
+
+    /// <summary>Extrait le texte d'une réponse /chat/completions, réflexion retirée. Partagé avec l'assistant.
+    /// Lève une <see cref="OpenRouterException"/> si le modèle s'est arrêté avant la fin (limite de sortie, filtre,
+    /// erreur du fournisseur) ou si sa réflexion n'est pas refermée : un texte partiel ne doit jamais remplacer
+    /// une sélection. Lève une autre exception si le JSON n'a pas la forme attendue.</summary>
+    public static string ReadCompletion(string body)
+    {
+        using var doc = JsonDocument.Parse(body);
+        var choice = doc.RootElement.GetProperty("choices")[0];
+        var finish = choice.TryGetProperty("finish_reason", out var f) && f.ValueKind == JsonValueKind.String ? f.GetString() : null;
+        var content = StripReasoning(choice.GetProperty("message").GetProperty("content").GetString());
+        if (finish is "length" or "content_filter" or "error"
+            || content.Contains("<think>", StringComparison.OrdinalIgnoreCase))
+            throw new OpenRouterException("Réponse incomplète : le modèle s'est arrêté avant la fin.");
+        return content;
+    }
+
+    /// <summary>Remet autour de `result` les blancs de début et de fin de la sélection d'origine (le modèle les
+    /// perd) : sans le saut de ligne final d'un triple-clic, le paragraphe réécrit se colle au suivant. Pur.</summary>
+    public static string KeepOuterWhitespace(string source, string result)
+    {
+        if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(result)) return result;
+        var debut = source[..(source.Length - source.TrimStart().Length)];
+        var fin = source[source.TrimEnd().Length..];
+        return debut + result.Trim() + fin;
     }
 
     /// <summary>Retire les blocs de réflexion « &lt;think&gt;…&lt;/think&gt; » que certains modèles renvoient dans

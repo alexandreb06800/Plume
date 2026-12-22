@@ -4,6 +4,9 @@ using Plume.Models;
 
 namespace Plume.Services;
 
+/// <summary>Issue d'un collage. Tout sauf <see cref="Pasted"/> = rien n'a été inséré.</summary>
+public enum PasteResult { Pasted, EmptyText, ClipboardBusy, TargetLost, TargetElevated }
+
 /// <summary>Insère du texte au curseur via presse-papiers + Ctrl+V, puis restaure le presse-papiers.</summary>
 public class InsertionService
 {
@@ -46,15 +49,28 @@ public class InsertionService
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("advapi32.dll")] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll")] private static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int size, out int needed);
 
-    /// <summary>Colle `text` au curseur en préservant le presse-papiers courant. Retourne <c>true</c>
-    /// si le collage a été initié (voir <see cref="PasteAndRestore"/>), <c>false</c> sinon
-    /// (ex. presse-papiers verrouillé) — dans ce cas rien n'a été modifié.</summary>
-    public bool Paste(string text, IntPtr targetWindow)
+    /// <summary>Raison d'un échec de collage, en une phrase pour l'utilisateur. Pur et testable.</summary>
+    public static string FailureReason(PasteResult result) => result switch
     {
-        if (string.IsNullOrEmpty(text)) return false;
+        PasteResult.EmptyText => "Texte vide : rien à insérer.",
+        PasteResult.TargetLost => "Fenêtre d'origine fermée ou inaccessible : texte non inséré.",
+        PasteResult.TargetElevated => "Windows interdit le collage dans une fenêtre ouverte en administrateur : texte non inséré.",
+        _ => "Presse-papiers indisponible : texte non inséré.",
+    };
+
+    /// <summary>Colle `text` au curseur en préservant le presse-papiers courant (voir <see cref="PasteAndRestore"/>).</summary>
+    public PasteResult Paste(string text, IntPtr targetWindow)
+    {
+        if (string.IsNullOrEmpty(text)) return PasteResult.EmptyText;
         // Sauvegarde du presse-papiers courant (texte, image ou fichiers), puis collage en le restaurant ensuite.
         var previous = ClipboardSnapshot.Capture();
         return PasteAndRestore(text, targetWindow, previous);
@@ -63,16 +79,18 @@ public class InsertionService
     /// <summary>Colle `text` au curseur (presse-papiers + Ctrl+V), puis restaure le presse-papiers vers
     /// `restoreTo` (ou le vide si null). Utilisé par la reformulation, qui doit restaurer le presse-papiers
     /// INITIAL (et non la sélection capturée juste avant).
-    /// Retourne <c>true</c> si le collage a été initié, <c>false</c> si la mise en presse-papiers a échoué
-    /// (presse-papiers verrouillé) — dans ce cas le presse-papiers n'est pas modifié.</summary>
+    /// Ctrl+V n'est envoyé que si `targetWindow` est vraiment au premier plan (<c>IntPtr.Zero</c> = pas de cible
+    /// connue, collage dans la fenêtre active). Le résultat dit pourquoi rien n'a été collé, le cas échéant.</summary>
     // Restauration en attente (timer de 400 ms pas encore écoulé). Tout vit sur le thread UI
     // (appels du contrôleur + Tick du DispatcherTimer) : aucun verrou nécessaire.
     private DispatcherTimer? _restoreTimer;
     private ClipboardSnapshot? _pendingRestore;
 
-    public bool PasteAndRestore(string text, IntPtr targetWindow, ClipboardSnapshot? restoreTo)
+    public PasteResult PasteAndRestore(string text, IntPtr targetWindow, ClipboardSnapshot? restoreTo)
     {
-        if (string.IsNullOrEmpty(text)) return false;
+        if (string.IsNullOrEmpty(text)) return PasteResult.EmptyText;
+        // Fenêtre administrateur : Windows jette notre Ctrl+V sans aucune erreur, autant le dire tout de suite.
+        if (IsBlockedByElevation(targetWindow)) return PasteResult.TargetElevated;
 
         // Deux opérations enchaînées en < 400 ms : la restauration précédente n'a pas encore eu lieu, donc
         // l'instantané `restoreTo` capturé par l'opération courante contient encore le TEXTE INSÉRÉ par la
@@ -95,15 +113,15 @@ public class InsertionService
             // Presse-papiers verrouillé : rien n'a été modifié. Ne pas perdre une restauration héritée —
             // le presse-papiers contient encore le texte de l'opération précédente, à restaurer quand même.
             if (inherited is not null) ArmRestore(inherited);
-            return false;
+            return PasteResult.ClipboardBusy;
         }
 
-        FocusWindow(targetWindow);
-        SendCtrlV();
+        // Cible absente du premier plan : ne rien envoyer, Ctrl+V partirait dans une autre fenêtre.
+        bool sent = FocusWindow(targetWindow) && SendCtrlV() > 0;
 
         // Restauration différée pour laisser l'app cible consommer le collage.
         ArmRestore(restoreTo ?? ClipboardSnapshot.Empty());
-        return true;
+        return sent ? PasteResult.Pasted : PasteResult.TargetLost;
     }
 
     /// <summary>Programme la restauration du presse-papiers dans 400 ms. Une insertion plus récente
@@ -126,29 +144,59 @@ public class InsertionService
 
     /// <summary>Redonne le focus à la fenêtre cible (AttachThreadInput lève la restriction SetForegroundWindow).
     /// Utilisé avant le collage, et avant une capture de sélection (Ctrl+C synthétique) déclenchée depuis
-    /// une fenêtre qui n'a pas le focus (ex. menu de la pastille). Ne lève jamais.</summary>
-    public void FocusWindow(IntPtr targetWindow)
+    /// une fenêtre qui n'a pas le focus (ex. menu de la pastille). Ne lève jamais.
+    /// Retourne <c>true</c> si la cible est bien au premier plan (ou si aucune cible n'est donnée). Aucune attente
+    /// quand elle y est déjà ou y passe tout de suite ; ~100 ms au pire, seulement avant de conclure à un échec.</summary>
+    public bool FocusWindow(IntPtr targetWindow)
     {
-        if (targetWindow == IntPtr.Zero) return;
+        if (targetWindow == IntPtr.Zero) return true;
         try
         {
-            if (GetForegroundWindow() == targetWindow) return; // déjà au premier plan
+            if (IsReady(targetWindow)) return true; // déjà au premier plan
+            if (!IsWindow(targetWindow)) return false;
 
-            uint targetThread = GetWindowThreadProcessId(targetWindow, out _);
-            uint currentThread = GetCurrentThreadId();
-            bool attached = false;
-            try
+            BringToFront(targetWindow, GetWindowThreadProcessId(targetWindow, out _));
+            if (IsReady(targetWindow)) return true;
+
+            // Refus de Windows : second essai rattaché à la fenêtre active, qui a le droit de céder le premier plan.
+            BringToFront(targetWindow, GetWindowThreadProcessId(GetForegroundWindow(), out _));
+            for (int waited = 0; waited < 100; waited += 10)
             {
-                if (targetThread != currentThread)
-                    attached = AttachThreadInput(currentThread, targetThread, true);
-                SetForegroundWindow(targetWindow);
+                if (IsReady(targetWindow)) return true;
+                Thread.Sleep(10);
             }
-            finally
-            {
-                if (attached) AttachThreadInput(currentThread, targetThread, false);
-            }
+            return IsReady(targetWindow);
         }
-        catch { /* jamais de crash sur la restauration du focus */ }
+        catch { return false; /* jamais de crash sur la restauration du focus */ }
+    }
+
+    private static bool IsReady(IntPtr window) => GetForegroundWindow() == window && !IsIconic(window);
+
+    private static void BringToFront(IntPtr window, uint attachTo)
+    {
+        uint currentThread = GetCurrentThreadId();
+        bool attached = attachTo != 0 && attachTo != currentThread && AttachThreadInput(currentThread, attachTo, true);
+        try { SetForegroundWindow(window); }
+        finally { if (attached) AttachThreadInput(currentThread, attachTo, false); }
+    }
+
+    /// <summary>True si la fenêtre appartient à un programme lancé en administrateur alors que Plume ne l'est pas.
+    /// Dans le doute (processus illisible) : false, on tente le collage. Quelques microsecondes.</summary>
+    private static bool IsBlockedByElevation(IntPtr window)
+    {
+        const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, TOKEN_QUERY = 0x0008;
+        const int TokenElevation = 20;
+        if (window == IntPtr.Zero || Environment.IsPrivilegedProcess) return false;
+        GetWindowThreadProcessId(window, out var pid);
+        var process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (process == IntPtr.Zero) return false;
+        try
+        {
+            if (!OpenProcessToken(process, TOKEN_QUERY, out var token)) return false;
+            try { return GetTokenInformation(token, TokenElevation, out int elevated, sizeof(int), out _) && elevated != 0; }
+            finally { CloseHandle(token); }
+        }
+        finally { CloseHandle(process); }
     }
 
     private static uint SendCtrlV()

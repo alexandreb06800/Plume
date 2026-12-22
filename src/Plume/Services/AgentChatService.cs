@@ -108,16 +108,10 @@ public class AgentChatService
 
         try
         {
-            using var doc = JsonDocument.Parse(body);
-            var content = doc.RootElement
-                .GetProperty("choices")[0]
-                .GetProperty("message")
-                .GetProperty("content")
-                .GetString();
-            content = CleanupService.StripReasoning(content);
-            if (!string.IsNullOrWhiteSpace(content)) return content!;
+            var content = CleanupService.ReadCompletion(body);
+            if (!string.IsNullOrWhiteSpace(content)) return content;
         }
-        catch { /* tombe dans l'erreur ci-dessous */ }
+        catch (Exception ex) when (ex is not OpenRouterException) { /* tombe dans l'erreur ci-dessous */ }
         throw new OpenRouterException("Réponse inattendue.");
     }
 }

@@ -49,11 +49,13 @@ public partial class DictationController : IDisposable
             _stateBacking = value;
             bool nowListening = value == State.Listening;
             if (wasListening != nowListening) ListeningChanged?.Invoke(nowListening);
+            if (value == State.Idle) ForgetConversationIfClosed(); // fenêtre fermée pendant une question de suivi
         }
     }
 
     private CancellationTokenSource? _cts;
     private IntPtr _targetWindow; // fenêtre active au lancement de la dictée (cible du collage)
+    private bool _targetAtEnd;    // dictée lancée depuis l'icône : cible lue au moment de coller, pas au lancement
     private IntPtr _agentOrigin;  // fenêtre active au DÉBUT d'une conversation agent (cible du bouton « Insérer »)
     private SelectionStyle? _activeStyle; // style en cours (null = dictée)
     private uint _listeningVk;        // vk de la touche déclencheuse (pour le maintien enfoncé)
@@ -175,14 +177,16 @@ public partial class DictationController : IDisposable
 
     /// <summary>Bascule la dictée globale (tray, raccourci, ou menu de la pastille). vk = touche déclencheuse
     /// (maintien). targetWindow, si renseigné (menu de la pastille), mémorise la fenêtre cible du collage
-    /// au lieu de la déduire tardivement via GetForegroundWindow (évite une capture de la mauvaise fenêtre).</summary>
-    public void ToggleDictation(uint vk = 0, IntPtr targetWindow = default)
+    /// au lieu de la déduire tardivement via GetForegroundWindow (évite une capture de la mauvaise fenêtre).
+    /// targetAtEnd (menu de l'icône) : au lancement, la fenêtre active est la barre des tâches ; le texte ira donc
+    /// dans la fenêtre active à la fin de la dictée.</summary>
+    public void ToggleDictation(uint vk = 0, IntPtr targetWindow = default, bool targetAtEnd = false)
     {
         bool hold = _getConfig().DictationMode == "hold";
         switch (_state)
         {
             case State.Idle:
-                StartListening(Mode.Dictation, vk, null, targetWindow);
+                StartListening(Mode.Dictation, vk, null, targetWindow, targetAtEnd);
                 if (_state == State.Listening && hold) StartReleasePolling();
                 break;
             case State.Listening:
@@ -262,7 +266,8 @@ public partial class DictationController : IDisposable
         _activeStyle = null;
     }
 
-    private void StartListening(Mode mode = Mode.Dictation, uint vk = 0, SelectionStyle? style = null, IntPtr targetWindow = default)
+    private void StartListening(Mode mode = Mode.Dictation, uint vk = 0, SelectionStyle? style = null, IntPtr targetWindow = default,
+                                bool targetAtEnd = false)
     {
         // Une ouverture précédente est encore en cours (ex. Échap pendant l'ouverture d'un micro Bluetooth
         // lent : Cancel() remet _state à Idle avant que TryStart n'ait fini). Démarrer une seconde capture
@@ -297,10 +302,12 @@ public partial class DictationController : IDisposable
         // on l'utilise plutôt qu'un GetForegroundWindow tardif qui renverrait la pastille/le menu.
         // En mode Command, _targetWindow a déjà été mémorisée avant la capture de sélection (pastille en cours).
         if (mode != Mode.Command) _targetWindow = targetWindow != IntPtr.Zero ? targetWindow : GetForegroundWindow();
-        // Mode agent : on fige la fenêtre d'origine au DÉBUT de la conversation seulement.
-        // Les tours de suivi gardent cette cible (sinon GetForegroundWindow renverrait AnswerWindow, qui a le focus).
-        if (mode == Mode.Agent && _session is null)
-            _agentOrigin = GetForegroundWindow();
+        _targetAtEnd = targetAtEnd;
+        // Mode agent : on fige la fenêtre d'origine au DÉBUT de la conversation seulement. Tant que la fenêtre de
+        // réponse est ouverte (question de suivi, ou résultat d'un style), la cible ne change pas : le premier plan
+        // serait souvent AnswerWindow elle-même.
+        if (mode == Mode.Agent && _answerWindow is null)
+            _agentOrigin = _targetWindow;
 
         // V8-G : le retour visuel (spinner) s'affiche AVANT d'ouvrir le micro — l'ouverture réelle (100-500 ms,
         // plus avec un casque Bluetooth ou au premier usage) était jusqu'ici entièrement ressentie comme de la

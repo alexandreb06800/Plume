@@ -36,6 +36,11 @@ public partial class DictationController
         await ProcessDictation(wav);
     }
 
+    /// <summary>Collage échoué : dit pourquoi et où récupérer le texte (LastText).</summary>
+    private void ReportPasteFailure(PasteResult result)
+        => ReportError(InsertionService.FailureReason(result)
+                     + " Récupère-le via « Copier le dernier message » (menu de la pastille ou de l'icône Plume).");
+
     private async Task ProcessDictation(byte[] wav)
     {
         int session = _sessionId; // ce flux continue la session en cours ; Cancel() l'invalidera
@@ -86,9 +91,17 @@ public partial class DictationController
             finalText = ReplacementService.Apply(finalText, cfg.Replacements);
 
             SetVisual(DictationVisual.Idle);
+            if (finalText.Length == 0)
+            {
+                // Seules les règles peuvent vider le texte ici ; le dernier message copiable reste le précédent.
+                ReportError("Une règle de remplacement a vidé le texte : rien à insérer.");
+                return;
+            }
             LastText = finalText; // mémoire seule : alimente « Copier le dernier texte »
-            bool inserted = _insertion.Paste(finalText, _targetWindow);
-            if (inserted)
+            var target = _targetAtEnd ? AppWindowFinder.Current() : _targetWindow;
+            // Lancée depuis l'icône et aucune application ouverte : ne pas envoyer Ctrl+V dans le vide.
+            var pasted = _targetAtEnd && target == IntPtr.Zero ? PasteResult.TargetLost : _insertion.Paste(finalText, target);
+            if (pasted == PasteResult.Pasted)
             {
                 // Top sonore « insertion réussie » (V8-K), dictée classique uniquement ; absent si le nettoyage a
                 // échoué (texte brut inséré) : la pastille rouge et la bulle prennent le relais.
@@ -115,11 +128,10 @@ public partial class DictationController
             }
             else
             {
-                // Presse-papiers verrouillé par une autre application : le texte reste récupérable en
-                // mémoire (LastText, menu tray) mais rien n'a été collé — sans ce message, l'échec passait
+                // Presse-papiers verrouillé, fenêtre cible fermée… : le texte reste récupérable en mémoire
+                // (LastText, menu tray) mais rien n'a été collé — sans ce message, l'échec passait
                 // totalement inaperçu (la dictée semblait avoir marché).
-                ReportError("Presse-papiers indisponible : texte non inséré. "
-                          + "Récupère-le via « Copier le dernier message » (menu de la pastille ou de l'icône Plume).");
+                ReportPasteFailure(pasted);
             }
         }
         catch (OperationCanceledException) { SetVisual(DictationVisual.Idle); }

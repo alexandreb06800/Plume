@@ -106,6 +106,18 @@ public class AgentChatServiceTests
         Assert.Contains("inattendue", ex.Message);
     }
 
+    [Theory]
+    [InlineData("length", "Début de la rép")]
+    [InlineData("stop", "<think>je réfléchis encore")]
+    public async Task AskAsync_ReponseCoupee_LeveReponseIncomplete(string finish, string contenu)
+    {
+        var json = "{\"choices\":[{\"finish_reason\":\"" + finish + "\",\"message\":{\"content\":\"" + contenu + "\"}}]}";
+        var svc = new AgentChatService(new HttpClient(new FakeHttpHandler(HttpStatusCode.OK, json)));
+        var ex = await Assert.ThrowsAsync<OpenRouterException>(() =>
+            svc.AskAsync(new AgentSession(), "q", SampleNow, "m", "k", null, null, CancellationToken.None));
+        Assert.Contains("incomplète", ex.Message);
+    }
+
     [Fact]
     public async Task AskAsync_ModeleDisparu404_GuideVersLesReglages()
     {

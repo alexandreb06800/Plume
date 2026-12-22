@@ -69,20 +69,23 @@ public partial class DictationController
             else if (hasSelection)
             {
                 // Remplace la sélection par le résultat, puis restaure le presse-papiers initial.
-                if (!_insertion.PasteAndRestore(result, _targetWindow, sel!.Original))
+                var pasted = _insertion.PasteAndRestore(
+                    CleanupService.KeepOuterWhitespace(sel!.Text!, result), _targetWindow, sel.Original);
+                if (pasted != PasteResult.Pasted)
                 {
                     _selection.RestoreClipboard(sel);
-                    ReportError("Presse-papiers indisponible : commande non insérée.");
+                    ReportPasteFailure(pasted);
                 }
             }
             else
             {
                 // Rien n'était sélectionné : insérer au curseur (non destructif).
-                if (!_insertion.PasteAndRestore(result, _targetWindow, sel?.Original))
+                var pasted = _insertion.PasteAndRestore(result, _targetWindow, sel?.Original);
+                if (pasted != PasteResult.Pasted)
                 {
                     // Échec du collage : restaurer le presse-papiers d'origine (sinon il garde le sentinel de capture).
                     if (sel is not null) _selection.RestoreClipboard(sel);
-                    ReportError("Presse-papiers indisponible : texte non inséré.");
+                    ReportPasteFailure(pasted);
                 }
             }
         }
@@ -117,7 +120,9 @@ public partial class DictationController
     /// du bouton « Insérer au curseur » sur la fenêtre du document, puis réutilise la fenêtre de réponse.</summary>
     private void ShowStyleResult(string title, string result)
     {
-        _agentOrigin = _targetWindow;
+        // Style lancé alors que la fenêtre de réponse était active : garder la cible d'avant, jamais elle-même.
+        if (_answerWindow is null || new System.Windows.Interop.WindowInteropHelper(_answerWindow).Handle != _targetWindow)
+            _agentOrigin = _targetWindow;
         ShowAnswer(title, result);
     }
 
@@ -160,7 +165,12 @@ public partial class DictationController
 
             // Redonne le focus à la fenêtre cible avant la capture (Ctrl+C synthétique) : sans ça, la capture
             // peut viser la mauvaise fenêtre si le focus a bougé entre le clic sur la pastille et ici (menu activé).
-            _insertion.FocusWindow(_targetWindow);
+            // Cible injoignable : s'arrêter, sinon on copierait la sélection d'une autre fenêtre.
+            if (!_insertion.FocusWindow(_targetWindow))
+            {
+                ReportError("Fenêtre d'origine fermée ou inaccessible : style non appliqué.");
+                return;
+            }
             await Task.Delay(30);
 
             var sel = await _selection.CaptureSelectionAsync();
@@ -186,10 +196,15 @@ public partial class DictationController
                     _selection.RestoreClipboard(sel);
                     ShowStyleResult(style.Name, result);
                 }
-                else if (!_insertion.PasteAndRestore(result, _targetWindow, sel.Original))
+                else
                 {
-                    _selection.RestoreClipboard(sel);
-                    ReportError("Presse-papiers indisponible : style non appliqué.");
+                    var pasted = _insertion.PasteAndRestore(
+                        CleanupService.KeepOuterWhitespace(sel.Text!, result), _targetWindow, sel.Original);
+                    if (pasted != PasteResult.Pasted)
+                    {
+                        _selection.RestoreClipboard(sel);
+                        ReportPasteFailure(pasted);
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -236,7 +251,13 @@ public partial class DictationController
             await WaitForModifiersReleasedAsync();
             // Redonne le focus à la fenêtre cible avant la capture (Ctrl+C synthétique) : sans ça, la capture
             // peut viser la mauvaise fenêtre si le focus a bougé entre le clic sur la pastille et ici (menu activé).
-            _insertion.FocusWindow(_targetWindow);
+            if (!_insertion.FocusWindow(_targetWindow))
+            {
+                ReportError("Fenêtre d'origine fermée ou inaccessible : style non appliqué.");
+                _activeStyle = null;
+                _state = State.Idle;
+                return;
+            }
             await Task.Delay(30);
             _commandSelection = await _selection.CaptureSelectionAsync(); // Text peut être null (pas de sélection)
 

@@ -128,7 +128,7 @@ public partial class App : Application
         _hotkeyService = new HotkeyService();
 
         _tray = new TrayIcon(
-            onToggleDictation: () => _controller?.ToggleDictation(),
+            onToggleDictation: () => _controller?.ToggleDictation(targetAtEnd: true),
             onOpenSettings: OpenSettings,
             onQuit: Shutdown,
             isStartupEnabled: StartupService.IsEnabled,

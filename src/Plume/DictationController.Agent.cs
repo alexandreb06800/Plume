@@ -69,13 +69,14 @@ public partial class DictationController
                 return;
             }
 
-            _session ??= new AgentSession();
+            // Copie locale : la conversation survit à la fermeture de la fenêtre pendant la question.
+            var conversation = _session ??= new AgentSession();
             // Modèle de l'assistant vocal : celui choisi dans Général, sinon le modèle de nettoyage global.
             var agentModel = string.IsNullOrWhiteSpace(cfg.AgentModel) ? cfg.CleanupModel : cfg.AgentModel!;
-            var answer = await _agent.AskAsync(_session, question, DateTime.Now, agentModel,
+            var answer = await _agent.AskAsync(conversation, question, DateTime.Now, agentModel,
                 apiKey, groqKey, cfg.Vocabulary, cts.Token, CleanupTimeout);
 
-            _session.AddTurn(question, answer);
+            conversation.AddTurn(question, answer);
             LastText = answer; // mémoire seule : alimente « Copier le dernier texte »
             SetVisual(DictationVisual.Idle);
             ShowAnswer(question, answer);
@@ -112,8 +113,8 @@ public partial class DictationController
             if (_answerWindow is null)
             {
                 _answerWindow = new Views.AnswerWindow();
-                _answerWindow.Closed += (_, _) => { _answerWindow = null; _session = null; _agentOrigin = IntPtr.Zero; };
-                _answerWindow.InsertRequested += InsertLastAnswer;
+                _answerWindow.Closed += (_, _) => { _answerWindow = null; ForgetConversationIfClosed(); };
+                _answerWindow.InsertRequested += InsertAnswer;
             }
             _answerWindow.AddTurn(question, answer);
             _answerWindow.Show();
@@ -121,14 +122,25 @@ public partial class DictationController
         });
     }
 
-    /// <summary>Insère la dernière réponse au curseur dans la fenêtre d'origine (non destructif :
+    /// <summary>Efface la conversation et sa cible si la fenêtre de réponse est fermée. Sans effet tant qu'une
+    /// question est en cours : sa réponse rouvrira la fenêtre, avec le même historique et la même cible.
+    /// Rappelée au retour à l'état Idle (réponse, erreur ou annulation).</summary>
+    private void ForgetConversationIfClosed()
+    {
+        if (_answerWindow is not null || (_mode == Mode.Agent && _state != State.Idle)) return;
+        _session = null;
+        _agentOrigin = IntPtr.Zero;
+    }
+
+    /// <summary>Insère la réponse AFFICHÉE (transmise par la fenêtre, pas LastText qu'une dictée faite entre-temps
+    /// aurait remplacé), sans marqueurs markdown comme « Copier », dans la fenêtre d'origine (non destructif :
     /// pas de Ctrl+C, pas de remplacement de sélection). Ferme la fenêtre en cas de succès.
     /// Jamais de crash : fenêtre disparue / presse-papiers verrouillé → message discret, fenêtre conservée.</summary>
-    private void InsertLastAnswer()
+    private void InsertAnswer(string answer)
     {
         try
         {
-            if (string.IsNullOrEmpty(LastText)) return;
+            if (string.IsNullOrEmpty(answer)) return;
 
             if (_agentOrigin == IntPtr.Zero || !IsWindow(_agentOrigin))
             {
@@ -139,10 +151,11 @@ public partial class DictationController
             // Restaure le presse-papiers courant après le collage (insertion transparente).
             var previous = ClipboardSnapshot.Capture();
 
-            if (_insertion.PasteAndRestore(LastText, _agentOrigin, previous))
+            var pasted = _insertion.PasteAndRestore(MarkdownHtml.ToPlainText(answer), _agentOrigin, previous);
+            if (pasted == PasteResult.Pasted)
                 _answerWindow?.Close(); // succès → fermeture (Closed efface session + origine)
             else
-                _answerWindow?.ShowStatus("Insertion impossible (presse-papiers occupé).");
+                _answerWindow?.ShowStatus(InsertionService.FailureReason(pasted));
         }
         catch
         {

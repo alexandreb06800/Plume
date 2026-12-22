@@ -296,6 +296,39 @@ public class CleanupServiceTests
     public void StripReasoning_RetireLesBlocsDeReflexion(string brut, string attendu)
         => Assert.Equal(attendu, CleanupService.StripReasoning(brut));
 
+    [Theory]
+    [InlineData("{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"Début du tex\"}}]}")]
+    [InlineData("{\"choices\":[{\"finish_reason\":\"content_filter\",\"message\":{\"content\":\"Début du tex\"}}]}")]
+    [InlineData("{\"choices\":[{\"finish_reason\":\"error\",\"message\":{\"content\":\"Début du tex\"}}]}")]
+    [InlineData("{\"choices\":[{\"finish_reason\":\"length\",\"message\":{\"content\":\"\"}}]}")]
+    [InlineData("{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"<think>je réfléchis encore\"}}]}")]
+    public async Task CleanAsync_ReponseCoupee_LeveReponseIncomplete(string json)
+    {
+        var svc = new CleanupService(new HttpClient(new FakeHttpHandler(HttpStatusCode.OK, json)));
+        var ex = await Assert.ThrowsAsync<OpenRouterException>(() => svc.CleanAsync("texte long", "p", "m", "k", null, null,
+            CancellationToken.None, kind: CleanupKind.Selection));
+        Assert.Contains("incomplète", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("\"stop\"")]
+    [InlineData("null")]
+    public async Task CleanAsync_ReponseTerminee_EstRenvoyee(string finish)
+    {
+        var json = "{\"choices\":[{\"finish_reason\":" + finish + ",\"message\":{\"content\":\"Texte entier.\"}}]}";
+        var svc = new CleanupService(new HttpClient(new FakeHttpHandler(HttpStatusCode.OK, json)));
+        Assert.Equal("Texte entier.", await svc.CleanAsync("x", "p", "m", "k", null, null, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("Ancien paragraphe.\r\n", "Nouveau.", "Nouveau.\r\n")] // triple-clic dans Word
+    [InlineData("  \tAncien", "Nouveau.", "  \tNouveau.")]
+    [InlineData("\nAncien \n\n", "Un\n\nDeux\n", "\nUn\n\nDeux \n\n")]
+    [InlineData("Ancien", "Nouveau.", "Nouveau.")]
+    [InlineData("  \n ", "Nouveau.", "Nouveau.")]
+    public void KeepOuterWhitespace_RemetLesBlancsDeLaSelection(string source, string result, string attendu)
+        => Assert.Equal(attendu, CleanupService.KeepOuterWhitespace(source, result));
+
     [Fact]
     public async Task CleanAsync_ReponseQueDeLaReflexion_ErreurPropre()
     {
