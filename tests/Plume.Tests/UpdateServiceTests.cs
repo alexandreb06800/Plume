@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Net;
+using System.Net.Http;
 using Plume.Services;
 using Xunit;
 
@@ -176,6 +177,36 @@ public class UpdateServiceTests : IDisposable
         var path = await UpdateService.DownloadAsync(Info(Sha256Hex("archive")), Path.Combine(_dir, "dl"), fake);
         Assert.Equal("archive", File.ReadAllText(path));
         Assert.Null(fake.LastRequest!.Headers.Authorization); // dépôt public : aucun jeton envoyé
+    }
+
+    /// <summary>Connexion figée : les en-têtes arrivent, puis plus aucun octet du contenu.</summary>
+    private sealed class FrozenHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new FrozenStream()) });
+    }
+
+    private sealed class FrozenStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+            => await Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    [Fact]
+    public async Task DownloadAsync_ConnexionFigee_SeTermineParUnMessage()
+    {
+        var dest = Path.Combine(_dir, "dl");
+        var download = UpdateService.DownloadAsync(Info(Hash), dest, new FrozenHandler(), timeout: TimeSpan.FromMilliseconds(200));
+        // WaitAsync : sans délai maximal, le test échoue au lieu de rester bloqué.
+        var ex = await Assert.ThrowsAsync<UpdateException>(() => download.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Contains("trop de temps", ex.Message);
+        Assert.Empty(Directory.EnumerateFiles(dest)); // pas d'archive incomplète laissée derrière
     }
 
     [Fact]

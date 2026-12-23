@@ -83,9 +83,22 @@ try {
     $release = Invoke-RestMethod $releaseApi -Method Patch -Headers $headers `
         -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($publie))
 } catch {
-    # Brouillon jamais publié : on le retire pour que le script puisse être relancé.
-    try { Invoke-RestMethod $releaseApi -Method Delete -Headers $headers | Out-Null } catch { }
-    throw "Publication interrompue ($($_.Exception.Message)) : brouillon supprimé, aucune version publiée."
+    # La réponse de GitHub peut se perdre alors que la publication a réussi : on relit l'état réel avant toute
+    # suppression, et on ne supprime que ce qui est confirmé comme brouillon.
+    $cause = $_.Exception.Message
+    $etat = $null
+    try { $etat = Invoke-RestMethod $releaseApi -Headers $headers } catch { }
+    if ($null -eq $etat -or $etat.draft -isnot [bool]) {
+        throw "Publication interrompue ($cause), état inconnu chez GitHub : rien n'a été supprimé. Vérifier https://github.com/$repo/releases avant de relancer."
+    }
+    if ($etat.draft) {
+        try { Invoke-RestMethod $releaseApi -Method Delete -Headers $headers | Out-Null }
+        catch { throw "Publication interrompue ($cause) : aucune version publiée, mais le brouillon n'a pas pu être supprimé. Le retirer sur https://github.com/$repo/releases." }
+        throw "Publication interrompue ($cause) : brouillon supprimé, aucune version publiée."
+    }
+    Write-Host "Réponse de GitHub perdue ($cause), mais la Release est bien publiée : contrôle final." -ForegroundColor Yellow
+    $release = $etat
+    $asset = $etat.assets | Select-Object -First 1
 }
 
 # Contrôle final : c'est bien cette version, avec son archive, que verra le bouton « Vérifier les mises à jour ».

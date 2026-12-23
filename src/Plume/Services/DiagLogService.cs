@@ -8,6 +8,9 @@ namespace Plume.Services;
 public class DiagLogService
 {
     private const long MaxBytes = 500_000;
+    // Commun à toutes les instances (App, Réglages, dictée) : deux écritures croisées se refusaient le fichier,
+    // et la ligne de la seconde était perdue.
+    private static readonly object WriteLock = new();
     private readonly string _dir;
 
     public DiagLogService() : this(DefaultDir()) { }
@@ -39,10 +42,13 @@ public class DiagLogService
     {
         try
         {
-            Directory.CreateDirectory(_dir);
-            RotateIfNeeded();
-            var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {step}" + (string.IsNullOrEmpty(detail) ? "" : $" — {detail}");
-            File.AppendAllText(LogPath, line + Environment.NewLine);
+            lock (WriteLock)
+            {
+                Directory.CreateDirectory(_dir);
+                RotateIfNeeded();
+                var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {step}" + (string.IsNullOrEmpty(detail) ? "" : $" — {detail}");
+                File.AppendAllText(LogPath, line + Environment.NewLine);
+            }
         }
         catch { /* le journal de diagnostic ne doit jamais perturber la dictée */ }
     }

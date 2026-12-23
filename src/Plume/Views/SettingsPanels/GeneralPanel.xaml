@@ -531,7 +531,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Vérifier les modèles"/>
-                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Détecte une version plus récente chez Groq"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Modèle retiré ou plus récent chez Groq : dictée, assistant et styles"/>
                         </StackPanel>
                         <Button Grid.Column="2" x:Name="CheckUpdatesButton" AutomationProperties.Name="Vérifier les modèles" Style="{StaticResource SecondaryButton}"
                                 Height="30" Padding="14,0" VerticalAlignment="Center"

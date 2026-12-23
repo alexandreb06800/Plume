@@ -29,7 +29,7 @@
 - [ ] **Étape 1** : cliquer le lien `console.groq.com/keys` → le navigateur s'ouvre. Créer le compte + la clé comme un vrai collègue. Coller la clé → « Tester la clé » → **Attendu** : « Clé valide ✓ — enregistrée. » **Ne pas toucher** au panneau « J'ai plutôt une clé OpenRouter ».
 - [ ] **Étape 2** : parler → la barre verte bouge → « Ton micro fonctionne ✓ ».
 - [ ] **Étape 3** : suivre l'instruction (raccourci → dicter « Bonjour, ceci est ma première dictée » → raccourci). **Attendu** : le texte apparaît **nettoyé et ponctué** dans la zone, « 🎉 Bravo, Plume est prêt ! » s'affiche, « Terminer » s'active. ⚠️ C'est le scénario corrigé en 5.3.8 : s'il apparaît une bulle « renseigne ta clé OpenRouter », la recette échoue.
-- [ ] Vérifier dans `%APPDATA%\Plume\config.json` : `"cleanupModel"` commence par `"groq/"` et les deux clés sont stockées chiffrées (valeurs préfixées `enc:`, jamais en clair).
+- [ ] Vérifier dans `%APPDATA%\Plume\config.json` : `"cleanupModel"` commence par `"groq/"` et la clé Groq est stockée chiffrée (valeur préfixée `enc:`, jamais en clair) ; pas de clé OpenRouter dans ce scénario.
 
 ## 3. Usage quotidien (dans le Bloc-notes + Outlook/Teams si disponibles)
 
@@ -40,7 +40,7 @@
 - [ ] **Style écrit** : taper une phrase avec des fautes dans le Bloc-notes, la sélectionner, pastille → « Affiner » → la sélection est remplacée par la version corrigée ; le presse-papiers d'avant est intact (copier un mot avant le test, coller après : le mot revient).
 - [ ] **Commande vocale** : sélectionner un texte, menu → « Commande vocale », dicter « mets ce texte en liste à puces » → la sélection est transformée.
 - [ ] **Assistant vocal** : Ctrl+Alt+A → poser une question → la fenêtre de réponse s'ouvre ; poser une question de suivi (Ctrl+Alt+A à nouveau) → la conversation continue ; « Insérer au curseur » → la réponse se colle dans le document et la fenêtre se ferme.
-- [ ] **Copier le dernier texte** : menu tray (clic droit sur l'icône) → « Copier le dernier message » → colle bien la dernière dictée.
+- [ ] **Copier le dernier message** : menu tray (clic droit sur l'icône) → « Copier le dernier message » → colle bien la dernière dictée.
 - [ ] **Confidentialité presse-papiers** : après une dictée, ouvrir Win+V → le texte dicté **n'apparaît pas** dans l'historique.
 
 ## 4. Cas limites (5 minutes)

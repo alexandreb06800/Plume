@@ -334,7 +334,8 @@ public partial class SettingsWindow
     // Client réseau partagé pour la vérification des modèles : appel UNIQUEMENT au clic, jamais au démarrage.
     private static readonly System.Net.Http.HttpClient _updateHttp = new();
 
-    /// <summary>Vérifie chez Groq s'il existe une version plus récente des modèles utilisés (STT + nettoyage).</summary>
+    /// <summary>Vérifie chez Groq s'il existe une version plus récente des modèles utilisés
+    /// (transcription, nettoyage, assistant vocal, styles).</summary>
     private async void CheckModelUpdates()
     {
         var groqKey = _configService.ResolveGroqKey(_config);
@@ -356,9 +357,14 @@ public partial class SettingsWindow
                 _updateHttp, groqKey, System.Threading.CancellationToken.None, TimeSpan.FromSeconds(15));
 
             bool anyRow = false;
-            anyRow |= CheckOneModel("Transcription", _config.SttModel, isStt: true, ids, ModelCatalog.Stt[0]);
-            anyRow |= CheckOneModel("Nettoyage", _config.CleanupModel, isStt: false, ids,
-                ModelCatalog.Find(ModelCatalog.DefaultGroqCleanupId)!);
+            var cleanupFallback = ModelCatalog.Find(ModelCatalog.DefaultGroqCleanupId)!;
+            anyRow |= CheckOneModel("Transcription", _config.SttModel, isStt: true, ids, ModelCatalog.Stt[0],
+                id => SetComboModel(PanelGeneral.SttCombo, id, ModelCatalog.Stt));
+            anyRow |= CheckOneModel("Nettoyage", _config.CleanupModel, isStt: false, ids, cleanupFallback,
+                id => SetComboModel(PanelGeneral.CleanupCombo, id, ModelCatalog.Cleanup));
+            foreach (var (id, usedBy) in ModelUpdateService.AssistantAndStyleUses(_config))
+                anyRow |= CheckOneModel(usedBy, id, isStt: false, ids, cleanupFallback,
+                    newId => ReplaceAssistantAndStyleModel(id, newId), catalogOnly: true);
             if (!anyRow) ShowUpdatesStatus("Tu es à jour ✓");
         }
         catch (OpenRouterException ex) { ShowUpdatesStatus(ex.Message); }
@@ -372,28 +378,31 @@ public partial class SettingsWindow
 
     /// <summary>Vérifie un modèle chez Groq : disparu → propose le remplaçant du catalogue (s'il existe encore
     /// chez Groq) ; sinon, version plus récente de la même famille. Renvoie vrai si une ligne ou un message
-    /// a été affiché.</summary>
-    private bool CheckOneModel(string kind, string currentId, bool isStt, IReadOnlyList<string> ids, ModelInfo fallback)
+    /// a été affiché. <paramref name="catalogOnly"/> : les listes de l'assistant et des styles n'acceptent que les
+    /// modèles du catalogue, on n'y propose donc rien d'autre.</summary>
+    private bool CheckOneModel(string kind, string currentId, bool isStt, IReadOnlyList<string> ids, ModelInfo fallback,
+        Action<string> apply, bool catalogOnly = false)
     {
         var bare = ModelUpdateService.GroqBareId(currentId, isStt);
         if (bare is not null && !ModelUpdateService.IsAvailable(bare, ids))
         {
             var fallbackBare = ModelUpdateService.GroqBareId(fallback.Id, isStt);
             if (fallbackBare is not null && ModelUpdateService.IsAvailable(fallbackBare, ids))
-                AddUpdateRow($"{kind} : « {currentId} » n'existe plus chez Groq → {fallback.DisplayName}", fallback.Id, isStt);
+                AddUpdateRow($"{kind} : « {currentId} » n'existe plus chez Groq → {fallback.DisplayName}", fallback.Id, apply);
             else
                 ShowUpdatesStatus("Ton modèle n'existe plus chez Groq et aucun remplaçant connu n'est disponible : mets Plume à jour (À propos).");
             return true;
         }
 
-        var newer = ModelUpdateService.FindNewer(currentId, ids);
-        if (newer.Count == 0) return false;
-        AddUpdateRow($"{kind} : {newer[0]}", newer[0], isStt);
+        var newer = ModelUpdateService.FindNewer(currentId, ids)
+            .FirstOrDefault(id => !catalogOnly || ModelCatalog.Find(id) is not null);
+        if (newer is null) return false;
+        AddUpdateRow($"{kind} : {newer}", newer, apply);
         return true;
     }
 
     /// <summary>Ligne de texte + bouton « Mettre à jour » (bascule le modèle en un clic).</summary>
-    private void AddUpdateRow(string text, string newId, bool isStt)
+    private void AddUpdateRow(string text, string newId, Action<string> apply)
     {
         var row = new System.Windows.Controls.Grid { Margin = new Thickness(2, 6, 0, 0) };
         row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -418,7 +427,7 @@ public partial class SettingsWindow
             Style = (Style)FindResource("SecondaryButton")
         };
         System.Windows.Controls.Grid.SetColumn(btn, 1);
-        btn.Click += (_, _) => ApplyModelUpdate(newId, isStt, row);
+        btn.Click += (_, _) => ApplyModelUpdate(newId, apply, row);
 
         row.Children.Add(label);
         row.Children.Add(btn);
@@ -426,13 +435,28 @@ public partial class SettingsWindow
     }
 
     /// <summary>Bascule le modèle (même écriture que le menu déroulant), persiste, et retire la ligne.</summary>
-    private void ApplyModelUpdate(string newId, bool isStt, UIElement row)
+    private void ApplyModelUpdate(string newId, Action<string> apply, UIElement row)
     {
-        if (isStt) SetComboModel(PanelGeneral.SttCombo, newId, ModelCatalog.Stt);
-        else SetComboModel(PanelGeneral.CleanupCombo, newId, ModelCatalog.Cleanup);
-        Persist(); // relit l'id depuis le combo (custom) → config.SttModel / CleanupModel
+        apply(newId);
+        Persist(); // relit les listes et les styles → config
         PanelGeneral.UpdatesPanel.Children.Remove(row);
         ShowUpdatesStatus("Modèle mis à jour ✓");
+    }
+
+    /// <summary>Remplace un modèle partout où l'assistant vocal et les styles l'utilisent. L'éditeur de style ouvert
+    /// suit aussi, sinon il réécrirait l'ancien modèle à sa prochaine sauvegarde automatique ; un autre modèle choisi
+    /// entre-temps dans l'éditeur est respecté.</summary>
+    private void ReplaceAssistantAndStyleModel(string oldId, string newId)
+    {
+        var agentBox = PanelGeneral.AgentModelBox;
+        var styleBox = PanelStyle.StyleModelBox;
+        int oldIndex = ModelComboIndex(oldId), newIndex = ModelComboIndex(newId);
+
+        bool editorFollows = _editingStyle?.Model == oldId && styleBox.SelectedIndex == oldIndex;
+        foreach (var row in _styles)
+            if (row.Style.Model == oldId) row.Style.Model = newId;
+        if (editorFollows) styleBox.SelectedIndex = newIndex;
+        if (_config.AgentModel == oldId) agentBox.SelectedIndex = newIndex; // enregistre aussi (SelectionChanged)
     }
 
     private void ShowUpdatesStatus(string message)

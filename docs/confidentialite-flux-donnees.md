@@ -19,10 +19,10 @@
 | **Texte transcrit** | à chaque nettoyage | Groq `/chat/completions` (modèle « groq/… ») ou OpenRouter (autres modèles, ex. `openai/gpt-4o-mini` → relayé à OpenAI) |
 | **Texte sélectionné** | à chaque style appliqué sur une sélection (y c. le fil d'emails complet pour « Email pro ») | idem nettoyage |
 | **Questions + historique de conversation** (20 derniers tours) | à chaque tour de l'assistant vocal | idem nettoyage |
-| **Vocabulaire personnalisé** (noms de clients, jargon) | joint à chaque requête STT et nettoyage | Groq et/ou OpenRouter |
+| **Vocabulaire personnalisé** (noms de clients, jargon) | joint à chaque transcription (500 caractères au plus), à chaque style et à chaque question à l'assistant ; **pas** au nettoyage de la dictée simple | Groq et/ou OpenRouter |
 | **Vérification de mise à jour** (5.4.8) : aucun contenu dicté ; aucun jeton ni identifiant (dépôt public, lecture anonyme) ; seul l'appel à l'API GitHub, avec l'adresse IP du poste | **uniquement au clic** sur « Vérifier les mises à jour » (À propos) — jamais au démarrage | API GitHub (`api.github.com`, puis téléchargement de l'archive) |
 | **Prompts des styles** (dont le référentiel du style « Email pro » : noms internes, clients, infra) | à chaque usage du style | idem nettoyage |
-| **Préchauffage réseau** : aucun contenu, seulement la clé API (en-tête) | à chaque début d'écoute | Groq `/models`, OpenRouter `/key` |
+| **Préchauffage réseau** : aucun contenu, seulement la clé API (en-tête) | au démarrage de Plume et à chaque début d'écoute | Groq `/models` et/ou OpenRouter `/key`, selon les modèles choisis |
 | **Vérification des modèles et test de clé** : aucun contenu, seulement la clé Groq | uniquement au clic (Réglages, prise en main) | Groq `/models` |
 | Rien d'autre | — | aucune télémétrie, aucun serveur tiers propriétaire, aucun autre tiers |
 
@@ -73,8 +73,8 @@ une restriction** en révèlent. C'est cette ligne qui guide les règles d'usage
    contenu n'y est ni stocké ni entraîné par défaut — le risque est contractuel, pas opérationnel.
 2. **Tout transfert passe par les États-Unis** (SCCs, pas de DPF) : acceptable pour du contenu
    professionnel courant, à éviter pour des données de santé nominatives.
-3. **Le vocabulaire et les prompts de styles embarquent des noms de clients/collègues** envoyés à
-   chaque requête — même régime de protection que le contenu dicté, mais bon à savoir.
+3. **Le vocabulaire et les prompts de styles embarquent des noms de clients/collègues** : le premier part à
+   chaque dictée (transcription), les seconds à chaque usage du style — même régime de protection que le contenu dicté, mais bon à savoir.
 4. La **rétention technique 30 jours** (anti-abus chez OpenAI ; dépannage chez Groq hors ZDR) est la
    seule copie durable possible du contenu dicté chez les fournisseurs.
 

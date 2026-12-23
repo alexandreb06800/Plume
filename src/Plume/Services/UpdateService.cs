@@ -190,9 +190,13 @@ public static partial class UpdateService
         return ParseLatestRelease(await resp.Content.ReadAsStringAsync(ct));
     }
 
+    // Délai maximal de tout le téléchargement (archive d'environ 1 Mo). HttpClient.Timeout ne couvre que l'arrivée
+    // des en-têtes : une connexion figée pendant le contenu laissait « Téléchargement… » affiché sans fin.
+    private static readonly TimeSpan DownloadTimeout = TimeSpan.FromMinutes(2);
+
     /// <summary>Télécharge l'archive de la version et vérifie son empreinte. Renvoie le chemin du fichier.</summary>
     public static async Task<string> DownloadAsync(UpdateInfo info, string destDir,
-        HttpMessageHandler? handler = null, CancellationToken ct = default)
+        HttpMessageHandler? handler = null, CancellationToken ct = default, TimeSpan? timeout = null)
     {
         // Empreinte obligatoire : un exe non signé ne s'installe pas sans contrôle d'intégrité.
         // Refus en tête, avant tout dossier créé et tout appel réseau.
@@ -204,17 +208,22 @@ public static partial class UpdateService
         using var http = CreateClient(handler);
         // « application/octet-stream » : l'API renvoie le fichier (via une redirection signée, sans le jeton).
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeout ?? DownloadTimeout);
         try
         {
-            using var resp = await http.GetAsync(info.AssetApiUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+            using var resp = await http.GetAsync(info.AssetApiUrl, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             if (!resp.IsSuccessStatusCode)
                 throw new UpdateException($"Téléchargement refusé par GitHub ({(int)resp.StatusCode}).");
             await using var file = File.Create(path);
-            await resp.Content.CopyToAsync(file, ct);
+            await resp.Content.CopyToAsync(file, cts.Token);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
         {
-            throw new UpdateException("Le téléchargement de la mise à jour a échoué.");
+            try { File.Delete(path); } catch { } // archive incomplète
+            throw new UpdateException(cts.IsCancellationRequested && !ct.IsCancellationRequested
+                ? "Le téléchargement a pris trop de temps : vérifie ta connexion, puis réessaie."
+                : "Le téléchargement de la mise à jour a échoué.");
         }
 
         if (!string.Equals(Sha256Of(path), info.Sha256, StringComparison.OrdinalIgnoreCase))

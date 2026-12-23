@@ -64,6 +64,19 @@ public class DiagLogServiceTests
     }
 
     [Fact]
+    public void WriteNow_EcrituresCroisees_AucuneLignePerdue()
+    {
+        // Plusieurs instances, comme dans l'application (App, Réglages, dictée).
+        NewServiceInTemp(out var dir);
+        Parallel.For(0, 400, new ParallelOptions { MaxDegreeOfParallelism = 8 },
+            i => new DiagLogService(dir).WriteNow($"etape-{i}"));
+
+        var lignes = File.ReadAllLines(Path.Combine(dir, "diag.log"));
+        Assert.Equal(400, lignes.Select(l => l.Split(' ')[^1]).Distinct().Count());
+        Directory.Delete(dir, true);
+    }
+
+    [Fact]
     public void LogNow_Active_EcritAvantDeRendreLaMain()
     {
         var svc = NewServiceInTemp(out var dir);

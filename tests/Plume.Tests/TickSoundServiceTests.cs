@@ -29,19 +29,30 @@ public class TickSoundServiceTests
         Assert.Empty(wav);
     }
 
-    [Fact]
-    public void Play_IdVide_NeLevePas()
+    [Theory]
+    [InlineData("")]
+    [InlineData("id-inconnu")]
+    public async Task PlayWith_IdVideOuInconnu_NeJoueRien(string id)
     {
-        var ex = Record.Exception(() => TickSoundService.Play(""));
-        Assert.Null(ex);
+        bool joue = false;
+        await TickSoundService.PlayWith(id, _ => joue = true);
+        Assert.False(joue);
     }
 
     [Fact]
-    public void Play_IdConnu_NeLevePas()
+    public async Task PlayWith_IdConnu_JoueLeSonDemande()
     {
-        // Sur une machine sans périphérique audio, SoundPlayer peut échouer : le service doit
-        // avaler l'erreur silencieusement (RÈGLE PRIMORDIALE, jamais de crash).
-        var ex = Record.Exception(() => TickSoundService.Play("discret"));
-        Assert.Null(ex);
+        byte[]? joue = null;
+        await TickSoundService.PlayWith("discret", wav => joue = wav);
+        Assert.Equal(TickSoundService.GenerateWav("discret"), joue);
+    }
+
+    [Fact]
+    public async Task PlayWith_PeripheriqueEnEchec_ErreurContenue()
+    {
+        // Machine sans périphérique audio : l'échec ne doit jamais sortir de la tâche (jamais de crash).
+        bool appele = false;
+        await TickSoundService.PlayWith("discret", _ => { appele = true; throw new InvalidOperationException("pas de sortie audio"); });
+        Assert.True(appele);
     }
 }

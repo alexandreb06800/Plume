@@ -1,3 +1,4 @@
+using Plume.Models;
 using Plume.Services;
 using Xunit;
 
@@ -192,6 +193,38 @@ public class ModelUpdateServiceTests
     [InlineData("whisper-large-v3", true, "whisper-large-v3")]
     public void GroqBareId_DonneLIdListeParGroq(string configure, bool isStt, string? attendu)
         => Assert.Equal(attendu, ModelUpdateService.GroqBareId(configure, isStt));
+
+    [Fact]
+    public void FindNewer_NombreGeantDansUnId_NEmpechePasLaRecherche()
+        => Assert.Equal(new[] { "whisper-large-v4-turbo" }, ModelUpdateService.FindNewer("whisper-large-v3-turbo",
+            new[] { "modele-99999999999999999999", "modele99999999999999999999", "whisper-large-v4-turbo" }));
+
+    [Fact]
+    public void FindNewer_NombreGeantDansLeModeleActuel_ListeVide()
+        => Assert.Empty(ModelUpdateService.FindNewer("modele-99999999999999999999", new[] { "modele-4" }));
+
+    [Fact]
+    public void AssistantAndStyleUses_RegroupeParModele_EtIgnoreLeModeleParDefaut()
+    {
+        var cfg = new AppConfig
+        {
+            AgentEnabled = true,
+            AgentModel = "groq/a",
+            SelectionStyles = new()
+            {
+                new SelectionStyle { Name = "Affiner", Model = "groq/a" },
+                new SelectionStyle { Name = "Email pro", Model = "groq/b" },
+                new SelectionStyle { Name = "Par défaut", Model = null },
+            }
+        };
+        Assert.Equal(new[] { ("groq/a", "Assistant vocal, style « Affiner »"), ("groq/b", "Style « Email pro »") },
+            ModelUpdateService.AssistantAndStyleUses(cfg));
+    }
+
+    [Fact]
+    public void AssistantAndStyleUses_AssistantDesactive_NonControle()
+        => Assert.Empty(ModelUpdateService.AssistantAndStyleUses(
+            new AppConfig { AgentEnabled = false, AgentModel = "groq/a", SelectionStyles = new() }));
 
     [Fact]
     public void IsAvailable_CompareSansCasse()

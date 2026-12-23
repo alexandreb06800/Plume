@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Plume.Models;
 
 namespace Plume.Services;
 
@@ -76,17 +78,46 @@ public static class ModelUpdateService
         var tokens = lower[(slash + 1)..].Split('-', StringSplitOptions.RemoveEmptyEntries);
         for (int i = 0; i < tokens.Length; i++)
         {
-            string? version = null;
-            if (VersionToken.IsMatch(tokens[i])) { version = tokens[i].TrimStart('v'); tokens[i] = " "; }
+            string texte, marqueur;
+            if (VersionToken.IsMatch(tokens[i])) { texte = tokens[i].TrimStart('v'); marqueur = " "; }
             else if (GluedVersionToken.Match(tokens[i]) is { Success: true } m)
             {
-                version = m.Groups["version"].Value;
-                tokens[i] = m.Groups["famille"].Value + " ";
+                texte = m.Groups["version"].Value;
+                marqueur = m.Groups["famille"].Value + " ";
             }
-            if (version is null) continue;
-            return new Parsed(org + string.Join('-', tokens), version.Split('.').Select(int.Parse).ToArray());
+            else continue;
+            if (ParseVersion(texte) is not { } version) continue; // nombre géant (date, empreinte) : pas une version
+            tokens[i] = marqueur;
+            return new Parsed(org + string.Join('-', tokens), version);
         }
         return null;
+    }
+
+    /// <summary>« 3.1 » → [3, 1] ; null si un nombre dépasse la capacité d'un entier.</summary>
+    private static int[]? ParseVersion(string texte)
+    {
+        var parts = texte.Split('.');
+        var version = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out version[i])) return null;
+        return version;
+    }
+
+    /// <summary>Modèles propres à l'assistant vocal (s'il est activé) et aux styles, regroupés par id, avec le
+    /// libellé de ce qui les utilise. Ceux qui suivent le modèle de nettoyage global n'y figurent pas.</summary>
+    public static IReadOnlyList<(string Id, string UsedBy)> AssistantAndStyleUses(AppConfig config)
+    {
+        var uses = new List<(string Id, string Label)>();
+        if (config.AgentEnabled && !string.IsNullOrWhiteSpace(config.AgentModel))
+            uses.Add((config.AgentModel, "assistant vocal"));
+        foreach (var s in config.SelectionStyles)
+            if (!string.IsNullOrWhiteSpace(s.Model)) uses.Add((s.Model, $"style « {s.Name} »"));
+
+        return uses.GroupBy(u => u.Id).Select(g =>
+        {
+            var label = string.Join(", ", g.Select(u => u.Label));
+            return (g.Key, char.ToUpperInvariant(label[0]) + label[1..]);
+        }).ToList();
     }
 
     /// <summary>Id tel que Groq le liste, pour un modèle configuré. Transcription : tout ce qui suit le premier

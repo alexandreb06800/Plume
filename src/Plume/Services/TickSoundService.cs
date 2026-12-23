@@ -55,33 +55,37 @@ public static class TickSoundService
     /// rester hors du chemin critique de la dictée (RÈGLE PRIMORDIALE). Ne fait rien si
     /// <paramref name="id"/> est <see cref="SoundCatalog.None"/>/inconnu. Ne lève jamais
     /// (même en cas d'échec, l'exception reste contenue dans la tâche d'arrière-plan).</summary>
-    public static void Play(string id)
+    public static void Play(string id) => _ = PlayWith(id, PlayWav);
+
+    /// <summary>Même chose avec une sortie audio fournie par l'appelant : permet de tester sans périphérique.
+    /// La tâche rendue ne porte jamais d'erreur.</summary>
+    public static Task PlayWith(string id, Action<byte[]> output) => Task.Run(() =>
     {
-        _ = Task.Run(() =>
+        try
         {
+            var wav = GenerateWav(id);
+            if (wav.Length > 0) output(wav);
+        }
+        catch { /* périphérique audio indisponible ou autre échec : silencieux, jamais de crash */ }
+    });
+
+    private static void PlayWav(byte[] wav)
+    {
+        var reader = new WaveFileReader(new MemoryStream(wav));
+        var output = new WaveOutEvent();
+        output.Init(reader);
+        lock (_lock) { _active.Add((output, reader)); }
+        output.PlaybackStopped += (_, _) =>
+        {
+            // Thread de lecture NAudio : une exception ici tuerait le process (même règle qu'AudioCaptureService).
             try
             {
-                var wav = GenerateWav(id);
-                if (wav.Length == 0) return;
-
-                var reader = new WaveFileReader(new MemoryStream(wav));
-                var output = new WaveOutEvent();
-                output.Init(reader);
-                lock (_lock) { _active.Add((output, reader)); }
-                output.PlaybackStopped += (_, _) =>
-                {
-                    // Thread de lecture NAudio : une exception ici tuerait le process (même règle qu'AudioCaptureService).
-                    try
-                    {
-                        lock (_lock) { _active.Remove((output, reader)); }
-                        output.Dispose();
-                        reader.Dispose();
-                    }
-                    catch { }
-                };
-                output.Play();
+                lock (_lock) { _active.Remove((output, reader)); }
+                output.Dispose();
+                reader.Dispose();
             }
-            catch { /* périphérique audio indisponible ou autre échec : silencieux, jamais de crash */ }
-        });
+            catch { }
+        };
+        output.Play();
     }
 }
