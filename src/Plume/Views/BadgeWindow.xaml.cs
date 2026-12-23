@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Plume.Models;
+using Plume.Services;
 // Alias locaux : lève l'ambiguïté WPF / WinForms (ImplicitUsings + UseWindowsForms importent les deux),
 // cf. GlobalUsings.cs pour Application/Clipboard/MessageBox — ceux-ci sont propres à cette fenêtre.
-using Point = System.Windows.Point;
 using MouseEventArgs = System.Windows.Input.MouseEventArgs;
 
 namespace Plume.Views;
@@ -36,47 +36,78 @@ public partial class BadgeWindow : Window
     private IntPtr _fgHook;
     private WinEventDelegate? _fgProc; // référence gardée : évite que le GC ramasse le delegate du hook
 
-    private Point _dragStart;
+    // Glisser en pixels physiques, comme le curseur : l'échelle de l'écran n'intervient pas, et une origine
+    // fixe évite d'accumuler une erreur quand la pastille passe d'un écran à un autre d'échelle différente.
+    private (int X, int Y) _dragStart;
+    private PhysicalRect _dragOrigin;
     private bool _dragging;
     private bool _secondClick; // vrai si l'appui en cours est le 2e d'un double-clic (ClickCount == 2)
 
     public event Action? Clicked;
     public event Action? DoubleClicked;
-    public event Action<BadgePosition>? Moved;
+    /// <summary>Pastille déposée : écran où elle se trouve et position en DIP de cet écran.</summary>
+    public event Action<ScreenInfo, BadgePosition>? Moved;
 
     /// <summary>Identifiant de l'écran pour lequel cette pastille a été créée (Screen.DeviceName). V8-J.</summary>
     public string ScreenId { get; }
 
-    public BadgeWindow(string screenId, BadgePosition? saved,
-        double workAreaLeft, double workAreaTop, double workAreaWidth, double workAreaHeight)
+    /// <summary>Écran où la pastille se trouve : différent de <see cref="ScreenId"/> si elle a été glissée ailleurs.</summary>
+    public string CurrentScreenId { get; private set; }
+
+    private ScreenInfo _placedOn; // écran de la dernière position posée
+    private double _placedX, _placedY; // cette position, en DIP de cet écran
+
+    public BadgeWindow(ScreenInfo screen, BadgePosition? saved)
     {
         InitializeComponent();
-        ScreenId = screenId;
+        ScreenId = CurrentScreenId = screen.DeviceName;
+        _placedOn = screen;
         SourceInitialized += OnSourceInitialized;
         MouseLeftButtonDown += Badge_MouseLeftButtonDown;
         MouseMove += Badge_MouseMove;
         MouseLeftButtonUp += Badge_MouseLeftButtonUp;
 
-        var (x, y) = saved is not null
-            ? Plume.Services.BadgePlacementService.Clamp(saved.X, saved.Y, Width, Height,
-                workAreaLeft, workAreaTop, workAreaWidth, workAreaHeight)
-            : Plume.Services.BadgePlacementService.DefaultPosition(
-                workAreaLeft, workAreaTop, workAreaWidth, workAreaHeight, Width, Height);
-        Left = x;
-        Top = y;
+        PlaceOn(screen, saved);
 
         // Logo Plume, remplissant tout le rond (source partagée, gelée → pas de verrou fichier).
         LogoBrush.ImageSource = Plume.Services.AppLogo.Image;
     }
 
-    /// <summary>Ramène la pastille dans la zone de travail donnée si elle en dépasse (écran redimensionné,
-    /// débranché puis rebranché…). V8-J.</summary>
-    public void Reclamp(double workAreaLeft, double workAreaTop, double workAreaWidth, double workAreaHeight)
+    private IntPtr Hwnd => new WindowInteropHelper(this).Handle;
+
+    /// <summary>Pose la pastille sur un écran, à la position mémorisée (ramenée dans la zone visible) ou au coin
+    /// par défaut.</summary>
+    public void PlaceOn(ScreenInfo screen, BadgePosition? saved)
     {
-        var (x, y) = Plume.Services.BadgePlacementService.Clamp(Left, Top, Width, Height,
-            workAreaLeft, workAreaTop, workAreaWidth, workAreaHeight);
-        Left = x;
-        Top = y;
+        var (l, t, w, h) = ScreenMetrics.WorkAreaDip(screen);
+        var (x, y) = saved is not null
+            ? BadgePlacementService.Clamp(saved.X, saved.Y, Width, Height, l, t, w, h)
+            : BadgePlacementService.DefaultPosition(l, t, w, h, Width, Height);
+        CurrentScreenId = screen.DeviceName;
+        _placedOn = screen;
+        Left = _placedX = x;
+        Top = _placedY = y;
+        ScreenMetrics.MoveToDip(Hwnd, screen, x, y); // sans effet tant que la fenêtre n'est pas créée
+    }
+
+    /// <summary>Ramène la pastille dans la zone de travail de l'écran donné si elle en dépasse (écran
+    /// redimensionné, débranché puis rebranché…). V8-J.</summary>
+    public void Reclamp(ScreenInfo screen)
+    {
+        if (ScreenMetrics.WindowRect(Hwnd) is not { } rect) { PlaceOn(screen, new BadgePosition { X = Left, Y = Top }); return; }
+        CurrentScreenId = screen.DeviceName;
+        _placedOn = screen;
+        var fitted = ScreenMetrics.FitInto(rect, screen);
+        if (fitted != rect) ScreenMetrics.MoveTo(Hwnd, fitted.Left, fitted.Top);
+    }
+
+    /// <summary>Écran et position actuels (DIP de cet écran), lus sur la fenêtre réelle.</summary>
+    public (ScreenInfo Screen, BadgePosition Position) CurrentPlacement()
+    {
+        if (ScreenMetrics.WindowRect(Hwnd) is not { } rect) return (_placedOn, new BadgePosition { X = Left, Y = Top });
+        var screen = ScreenMetrics.ScreenOf(rect);
+        var scale = ScreenMetrics.ScaleOf(screen);
+        return (screen, new BadgePosition { X = rect.Left / scale, Y = rect.Top / scale });
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -84,6 +115,9 @@ public partial class BadgeWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
         SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+
+        // WPF convertit Left/Top avec l'échelle de l'écran de création : on repose la position exacte.
+        ScreenMetrics.MoveToDip(hwnd, _placedOn, _placedX, _placedY);
 
         // Ré-affirme le topmost à chaque changement de premier plan (certaines fenêtres topmost passeraient devant).
         _fgProc = (_, _, _, _, _, _, _) =>
@@ -98,7 +132,8 @@ public partial class BadgeWindow : Window
 
     private void Badge_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        _dragStart = PointToScreen(e.GetPosition(this));
+        _dragStart = ScreenMetrics.CursorPosition() ?? _dragStart;
+        _dragOrigin = ScreenMetrics.WindowRect(Hwnd) ?? _dragOrigin;
         _dragging = false;
         _secondClick = e.ClickCount == 2;
         CaptureMouse();
@@ -106,21 +141,24 @@ public partial class BadgeWindow : Window
 
     private void Badge_MouseMove(object sender, MouseEventArgs e)
     {
-        if (e.LeftButton != MouseButtonState.Pressed) return;
-        var now = PointToScreen(e.GetPosition(this));
+        if (e.LeftButton != MouseButtonState.Pressed || !IsMouseCaptured) return;
+        if (ScreenMetrics.CursorPosition() is not { } now) return;
         var dx = now.X - _dragStart.X;
         var dy = now.Y - _dragStart.Y;
         if (!_dragging && Math.Abs(dx) + Math.Abs(dy) < 4) return; // seuil clic vs glisser
         _dragging = true;
-        Left += dx;
-        Top += dy;
-        _dragStart = now;
+        ScreenMetrics.MoveTo(Hwnd, _dragOrigin.Left + dx, _dragOrigin.Top + dy);
     }
 
     private void Badge_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         ReleaseMouseCapture();
-        if (_dragging) Moved?.Invoke(new BadgePosition { X = Left, Y = Top });
+        if (_dragging)
+        {
+            Reclamp(CurrentPlacement().Screen); // jamais lâchée hors écran
+            var (screen, position) = CurrentPlacement();
+            Moved?.Invoke(screen, position);
+        }
         else if (_secondClick) DoubleClicked?.Invoke(); // un glisser n'émet jamais DoubleClicked
         else Clicked?.Invoke();
         _dragging = false;

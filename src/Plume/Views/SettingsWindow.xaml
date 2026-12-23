@@ -21,28 +21,28 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <ListBox Grid.Row="0" x:Name="NavList" Margin="10,12" Background="Transparent"
+                <ListBox Grid.Row="0" x:Name="NavList" AutomationProperties.Name="Onglets des réglages" Margin="10,12" Background="Transparent"
                          BorderThickness="0" ItemContainerStyle="{StaticResource NavItem}"
                          SelectedIndex="0">
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Général">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/>
                             <TextBlock Text="Général" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Dictionnaire">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE82D;"/>
                             <TextBlock Text="Dictionnaire" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Styles">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE70F;"/>
                             <TextBlock Text="Styles" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="À propos">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;"/>
                             <TextBlock Text="À propos" VerticalAlignment="Center"/>
@@ -62,9 +62,9 @@
                     <!-- Sélecteur de période : 3 segments -->
                     <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="2">
                         <UniformGrid Rows="1" Columns="3">
-                            <RadioButton x:Name="PeriodWeek"  Content="Sem"  Style="{StaticResource SegmentButton}"/>
-                            <RadioButton x:Name="PeriodMonth" Content="Mois" Style="{StaticResource SegmentButton}"/>
-                            <RadioButton x:Name="PeriodTotal" Content="Tot"  Style="{StaticResource SegmentButton}" IsChecked="True"/>
+                            <RadioButton x:Name="PeriodWeek" AutomationProperties.Name="Semaine"  Content="Sem"  Style="{StaticResource SegmentButton}"/>
+                            <RadioButton x:Name="PeriodMonth" AutomationProperties.Name="Mois" Content="Mois" Style="{StaticResource SegmentButton}"/>
+                            <RadioButton x:Name="PeriodTotal" AutomationProperties.Name="Total" Content="Tot"  Style="{StaticResource SegmentButton}" IsChecked="True"/>
                         </UniformGrid>
                     </Border>
                 </StackPanel>

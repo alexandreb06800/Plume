@@ -18,10 +18,20 @@ public static class MarkdownHtml
         string openList = ""; // "", "ul" ou "ol"
         void CloseList() { if (openList.Length > 0) { sb.Append("</").Append(openList).Append('>'); openList = ""; } }
 
+        bool inCode = false;
         foreach (var raw in SplitLines(text))
         {
             var line = raw.TrimStart();
+            bool fence = IsFence(line, inCode);
+            if (fence) inCode = !inCode;
             if (line.Length == 0) { CloseList(); sb.Append("<br/>"); continue; }
+
+            if (inCode || fence)
+            {
+                CloseList();
+                sb.Append("<div style=\"font-family:Consolas,monospace\">").Append(CodeHtml(raw)).Append("</div>");
+                continue;
+            }
 
             if (IsBullet(line))
             {
@@ -45,15 +55,19 @@ public static class MarkdownHtml
     }
 
     /// <summary>Texte brut pour le presse-papiers : marqueurs **, * et ` retirés ; puces rendues « - » ;
-    /// numérotation conservée ; lignes vides préservées.</summary>
+    /// numérotation conservée ; lignes vides préservées ; blocs de code (```) recopiés tels quels.</summary>
     public static string ToPlainText(string text)
     {
         if (string.IsNullOrEmpty(text)) return "";
 
         var lines = new List<string>();
+        bool inCode = false;
         foreach (var raw in SplitLines(text))
         {
             var line = raw.TrimStart();
+            bool fence = IsFence(line, inCode);
+            if (fence) inCode = !inCode;
+            if (inCode || fence) { lines.Add(raw); continue; } // code : recopié tel quel, indentation comprise
             if (line.Length == 0) { lines.Add(""); continue; }
             if (IsBullet(line)) { lines.Add("- " + StripInline(line.Substring(2))); continue; }
             if (TryNumbered(line, out int number, out string rest)) { lines.Add($"{number}. " + StripInline(rest)); continue; }
@@ -83,10 +97,27 @@ public static class MarkdownHtml
         return Encoding.UTF8.GetBytes(Header(startHtml, endHtml, startFragment, endFragment) + pre + fragment + post);
     }
 
-    // --- Détection de lignes : mêmes règles que LightMarkdown.Parse (garder les deux en phase) ---
+    // --- Détection de lignes : mêmes règles que LightMarkdown.Parse (garder les deux en phase), sauf les blocs
+    // de code, reconnus seulement ici : la copie doit rendre un code utilisable ---
 
     private static string[] SplitLines(string text)
         => text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+
+    /// <summary>Ligne ``` qui ouvre un bloc de code (langage facultatif) ou, dans un bloc, qui le ferme.</summary>
+    private static bool IsFence(string line, bool inCode)
+    {
+        if (!line.StartsWith("```", StringComparison.Ordinal)) return false;
+        var rest = line.TrimStart('`');
+        return inCode ? string.IsNullOrWhiteSpace(rest) : !rest.Contains('`'); // « ```x``` » sur une ligne : pas un bloc
+    }
+
+    /// <summary>Ligne de code en HTML : l'indentation passe en espaces insécables, sinon Word et Outlook la perdent.</summary>
+    private static string CodeHtml(string raw)
+    {
+        var code = raw.TrimStart();
+        var indent = raw.Substring(0, raw.Length - code.Length).Replace("\t", "    ");
+        return string.Concat(Enumerable.Repeat("&nbsp;", indent.Length)) + Escape(code);
+    }
 
     private static bool IsBullet(string line)
         => line.Length >= 2 && (line[0] == '-' || line[0] == '*') && line[1] == ' ';

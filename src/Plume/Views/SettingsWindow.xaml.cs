@@ -40,6 +40,9 @@ public partial class SettingsWindow : Window
             }
         };
 
+        // Petit écran ou forte échelle : la fenêtre (760 de haut) ne doit jamais dépasser la zone de travail.
+        Loaded += (_, _) => ScreenMetrics.KeepInWorkArea(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+
         _configService = configService;
         _config = config;
         _onSaved = onSaved;

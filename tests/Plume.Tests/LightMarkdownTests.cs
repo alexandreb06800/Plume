@@ -146,4 +146,39 @@ public class LightMarkdownTests
     {
         Assert.Empty(LightMarkdown.Parse(""));
     }
+
+    // ---- Étoiles de multiplication (audit du 22/12, n° 16) ----
+
+    [Theory]
+    [InlineData("12 * 3 * 2 = 72")]
+    [InlineData("12*3*2 = 72")]
+    [InlineData("a * b et c * d")]
+    [InlineData("5 *3 = 15")]
+    public void ParseInline_Multiplication_GardeSesEtoiles(string line)
+    {
+        var r = Assert.Single(LightMarkdown.ParseInline(line));
+        Assert.Equal(InlineKind.Normal, r.Kind);
+        Assert.Equal(line, r.Text);
+    }
+
+    [Fact]
+    public void ParseInline_ItaliqueContenantUneMultiplication()
+    {
+        var r = Assert.Single(LightMarkdown.ParseInline("*soit 2 * 3*"));
+        Assert.Equal((InlineKind.Italic, "soit 2 * 3"), (r.Kind, r.Text));
+    }
+
+    [Fact]
+    public void ParseInline_ItaliqueApresApostropheEtAvantPonctuation()
+    {
+        var runs = LightMarkdown.ParseInline("l'*important*, puis (*note*)");
+        Assert.Equal(new[] { "important", "note" }, runs.Where(r => r.Kind == InlineKind.Italic).Select(r => r.Text));
+    }
+
+    [Fact]
+    public void ParseInline_GrasDansItalique_SansMarqueurVisible()
+    {
+        var r = Assert.Single(LightMarkdown.ParseInline("*un **mot** fort*"));
+        Assert.Equal((InlineKind.Italic, "un mot fort"), (r.Kind, r.Text));
+    }
 }

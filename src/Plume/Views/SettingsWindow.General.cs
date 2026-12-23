@@ -148,7 +148,7 @@ public partial class SettingsWindow
         {
             // Touche modificatrice seule : Windows exige une touche normale en plus.
             var lbl = _capturingAgent ? PanelGeneral.AgentHotkeyError : PanelGeneral.DictationHotkeyError;
-            lbl.Text = "Ajoutez une touche (lettre, chiffre, Espace, F1…) en plus des modificateurs.";
+            lbl.Text = "Ajoute une touche (lettre, chiffre, Espace, F1…) en plus des modificateurs.";
             return;
         }
 
@@ -217,7 +217,7 @@ public partial class SettingsWindow
             PanelGeneral.AgentHotkeyError.Text = "";
         }
         _capturingDictation = true;
-        PanelGeneral.DictationHotkeyButton.Content = "Appuyez sur la combinaison…";
+        PanelGeneral.DictationHotkeyButton.Content = "Appuie sur la combinaison…";
         PanelGeneral.DictationHotkeyError.Text = "";
     }
 
@@ -234,7 +234,7 @@ public partial class SettingsWindow
             PanelGeneral.DictationHotkeyError.Text = "";
         }
         _capturingAgent = true;
-        PanelGeneral.AgentHotkeyButton.Content = "Appuyez sur la combinaison…";
+        PanelGeneral.AgentHotkeyButton.Content = "Appuie sur la combinaison…";
         PanelGeneral.AgentHotkeyError.Text = "";
     }
 

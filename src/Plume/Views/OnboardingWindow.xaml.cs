@@ -251,7 +251,7 @@ public partial class OnboardingWindow : Window
     {
         block.Text = text;
         block.SetResourceReference(TextBlock.ForegroundProperty,
-            ok is null ? "SecondaryBrush" : ok.Value ? "GreenBrush" : "ErrorBrush");
+            ok is null ? "SecondaryBrush" : ok.Value ? "GreenTextBrush" : "ErrorBrush");
     }
 
     /// <summary>Ouvre une URL dans le navigateur par défaut, sans crash si aucun n'est associé.</summary>

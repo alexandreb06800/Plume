@@ -24,6 +24,7 @@ public partial class App : Application
     private ThemeService? _theme;
     private readonly List<BadgeWindow> _badges = new();
     private bool _displaySubscribed;
+    private bool? _badgesOnAllScreens; // réglage « Écrans » appliqué en dernier
     private bool _listening;
     // Minuteur simple clic vs double-clic : le menu des styles ne s'ouvre qu'après le délai système de
     // double-clic, laissant sa chance au 2e clic (démarrage de la dictée). Un seul minuteur pour toutes
@@ -293,7 +294,11 @@ public partial class App : Application
     private void ReconcileBadges()
     {
         if (_config is null) return;
-        var screens = Win32Screens.All();
+        var connected = Win32Screens.All();
+        var screens = connected;
+        // Réglage « Écrans » modifié : chaque pastille revient sur son écran. Sinon, une pastille glissée reste où elle est.
+        bool screensSettingChanged = _badgesOnAllScreens is { } previous && previous != _config.BadgeOnAllScreens;
+        _badgesOnAllScreens = _config.BadgeOnAllScreens;
         if (!_config.BadgeOnAllScreens)
         {
             var primary = screens.FirstOrDefault(s => s.IsPrimary) ?? screens.FirstOrDefault();
@@ -312,23 +317,25 @@ public partial class App : Application
 
         foreach (var screen in screens)
         {
-            // DIP et non pixels physiques : Window.Left/Top est en DIP (PerMonitorV2) — sans conversion,
-            // un écran à 125/150 % placerait la pastille hors de la zone visible réelle.
-            var (areaLeft, areaTop, areaWidth, areaHeight) = ScreenMetrics.WorkAreaDip(screen);
+            var saved = _config.BadgePositions.TryGetValue(screen.DeviceName, out var pos) ? pos : null;
             var badge = _badges.FirstOrDefault(b => b.ScreenId == screen.DeviceName);
             if (badge is null)
             {
-                var saved = _config.BadgePositions.TryGetValue(screen.DeviceName, out var pos) ? pos : null;
-                badge = new BadgeWindow(screen.DeviceName, saved, areaLeft, areaTop, areaWidth, areaHeight);
+                badge = new BadgeWindow(screen, saved);
                 badge.Clicked += () => OnBadgeClicked(badge);
                 badge.DoubleClicked += () => OnBadgeDoubleClicked();
-                badge.Moved += p => SaveBadgePosition(p);
+                badge.Moved += SaveBadgePosition;
                 _badges.Add(badge);
                 if (_config.ShowBadge) badge.Show();
             }
+            else if (screensSettingChanged && badge.CurrentScreenId != screen.DeviceName)
+            {
+                badge.PlaceOn(screen, saved);
+            }
             else
             {
-                badge.Reclamp(areaLeft, areaTop, areaWidth, areaHeight);
+                // Écran où elle a été glissée, s'il est toujours branché ; sinon son écran d'origine.
+                badge.Reclamp(connected.FirstOrDefault(s => s.DeviceName == badge.CurrentScreenId) ?? screen);
             }
         }
     }
@@ -338,14 +345,11 @@ public partial class App : Application
     /// SystemEvents, même motif que ThemeService).</summary>
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Dispatcher.Invoke(ReconcileBadges);
 
-    /// <summary>Détermine l'écran sous la position déposée (peut différer de l'écran d'origine si la
-    /// pastille a été glissée sur un autre écran) et y mémorise la position. V8-J.</summary>
-    private void SaveBadgePosition(BadgePosition pos)
+    /// <summary>Mémorise la position déposée, pour l'écran où la pastille se trouve (peut différer de son écran
+    /// d'origine). V8-J.</summary>
+    private void SaveBadgePosition(ScreenInfo screen, BadgePosition pos)
     {
         if (_config is null) return;
-        // pos est en DIP (Window.Left/Top) : résoudre l'écran via la conversion, pas Win32Screens.FromPoint
-        // directement (qui attend des pixels physiques et rendrait le mauvais écran sur les setups à DPI mixte).
-        var screen = ScreenMetrics.ScreenFromDip(pos.X, pos.Y);
         _config.BadgePositions[screen.DeviceName] = pos;
         try { _configService!.Save(_config); } catch { }
     }
@@ -429,7 +433,8 @@ public partial class App : Application
         // l'appli de l'utilisateur) — évite qu'une capture tardive via GetForegroundWindow ne vise le menu.
         IntPtr target = GetForegroundWindow();
         if (_config is null || _controller is null) return;
-        var menu = new StyleMenuWindow(_config.SelectionStyles, badge.Left, badge.Top,
+        var (screen, anchor) = badge.CurrentPlacement();
+        var menu = new StyleMenuWindow(_config.SelectionStyles, screen, anchor.X, anchor.Y,
                                        hasLastText: !string.IsNullOrEmpty(_controller.LastText));
         menu.AgentChosen += () => _controller.StartAgent();       // assistant vocal (la dictée reste sur Ctrl+Espace)
         menu.CopyLastChosen += () => _tray?.CopyLast();

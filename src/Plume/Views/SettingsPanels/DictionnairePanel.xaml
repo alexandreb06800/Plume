@@ -16,8 +16,8 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="VocabInput" Style="{StaticResource FieldTextBox}"/>
-                    <Button x:Name="VocabAdd" Grid.Column="1" Content="Ajouter" Width="80" Margin="8,0,0,0"
+                    <TextBox x:Name="VocabInput" AutomationProperties.Name="Mot à ajouter au vocabulaire" Style="{StaticResource FieldTextBox}"/>
+                    <Button x:Name="VocabAdd" AutomationProperties.Name="Ajouter le mot" Grid.Column="1" Content="Ajouter" Width="80" Margin="8,0,0,0"
                             Style="{StaticResource SecondaryButton}"/>
                 </Grid>
                 <TextBlock x:Name="VocabEmpty"
@@ -36,6 +36,7 @@
                                     <TextBlock Text="{Binding}" VerticalAlignment="Center" FontSize="12.5"
                                                Foreground="{DynamicResource InkBrush}"/>
                                     <Button Content="&#xE711;" Tag="{Binding}" Click="VocabChipRemove_Click"
+                                            AutomationProperties.Name="{Binding StringFormat='Retirer {0}'}"
                                             Style="{StaticResource ChipRemoveButton}"
                                             ToolTip="Retirer ce mot"/>
                                 </StackPanel>
@@ -65,14 +66,14 @@
                 <TextBlock Text="Raccourci dicté" Style="{StaticResource RowSubtitle}" Margin="2,0,0,4"/>
                 <TextBlock Grid.Column="2" Text="Texte inséré (Ctrl+Entrée pour ajouter)"
                            Style="{StaticResource RowSubtitle}" Margin="2,0,0,4"/>
-                <TextBox x:Name="ReplFrom" Grid.Row="1" Style="{StaticResource FieldTextBox}"
+                <TextBox x:Name="ReplFrom" AutomationProperties.Name="Raccourci dicté" Grid.Row="1" Style="{StaticResource FieldTextBox}"
                          VerticalAlignment="Top"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="→" Margin="10,6"
                            Foreground="{DynamicResource TertiaryBrush}" VerticalAlignment="Top"/>
-                <TextBox x:Name="ReplTo" Grid.Row="1" Grid.Column="2" MinHeight="56"
+                <TextBox x:Name="ReplTo" AutomationProperties.Name="Texte inséré" Grid.Row="1" Grid.Column="2" MinHeight="56"
                          Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto"/>
-                <Button x:Name="ReplAdd" Grid.Row="2" Grid.Column="2" Content="Ajouter" Width="80"
+                <Button x:Name="ReplAdd" AutomationProperties.Name="Ajouter le remplacement" Grid.Row="2" Grid.Column="2" Content="Ajouter" Width="80"
                         Margin="0,8,0,0" HorizontalAlignment="Right"
                         Style="{StaticResource SecondaryButton}"/>
             </Grid>
@@ -80,12 +81,13 @@
         <TextBlock x:Name="ReplEmpty"
                    Text="Aucune règle pour l'instant. Une règle remplace un mot dicté par le texte de ton choix (site, signature…)."
                    Style="{StaticResource RowSubtitle}" Margin="2,0,0,6"/>
-        <ListBox x:Name="ReplList" BorderThickness="0" Background="Transparent" MaxHeight="240"
+        <ListBox x:Name="ReplList" AutomationProperties.Name="Remplacements" BorderThickness="0" Background="Transparent" MaxHeight="240"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="Margin" Value="0,0,0,6"/>
+                    <Setter Property="AutomationProperties.Name" Value="{Binding From}"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
@@ -107,7 +109,8 @@
                                                    Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"/>
                                         <Button x:Name="RemoveBtn" Grid.Column="3" Content="&#xE711;" Tag="{Binding}"
-                                                Click="ReplRowRemove_Click" Style="{StaticResource ChipRemoveButton}"
+                                                Click="ReplRowRemove_Click"
+                                                AutomationProperties.Name="{Binding From, StringFormat='Supprimer la règle {0}'}" Style="{StaticResource ChipRemoveButton}"
                                                 ToolTip="Supprimer cette règle" Visibility="Collapsed"/>
                                     </Grid>
                                 </Border>
@@ -144,7 +147,7 @@
                     <TextBlock Style="{StaticResource RowSubtitle}"
                                Text="« à la ligne », « nouveau paragraphe »… deviennent de vrais retours à la ligne"/>
                 </StackPanel>
-                <CheckBox Grid.Column="2" x:Name="LineBreakCommandsBox" VerticalAlignment="Center"
+                <CheckBox Grid.Column="2" x:Name="LineBreakCommandsBox" AutomationProperties.Name="Commandes de saut de ligne" VerticalAlignment="Center"
                           Style="{StaticResource ToggleSwitch}"/>
             </Grid>
         </Border>

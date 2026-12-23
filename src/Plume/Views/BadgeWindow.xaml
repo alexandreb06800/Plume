@@ -2,9 +2,9 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="72" Height="72"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" AllowsTransparency="True" Background="Transparent"
-        Title="Plume">
+        Title="Plume" AutomationProperties.Name="Pastille Plume">
     <!-- Fenêtre 72 px, pastille 44 px centrée : la marge transparente laisse la place
          au grossissement au survol ET au halo bleu (écoute/traitement) sans être coupés. -->
     <Grid Background="Transparent">

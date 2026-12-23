@@ -31,13 +31,13 @@
             <TextBlock FontSize="13" Foreground="{DynamicResource SecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
                        Text="③  Copie la clé et colle-la ci-dessous"/>
             <TextBlock Margin="0,10,0,0" FontSize="13">
-                <Hyperlink x:Name="GroqLink" Foreground="{DynamicResource VioletBrush}">Ouvrir console.groq.com/keys</Hyperlink>
+                <Hyperlink x:Name="GroqLink" Foreground="{DynamicResource VioletTextBrush}">Ouvrir console.groq.com/keys</Hyperlink>
             </TextBlock>
 
             <DockPanel Margin="0,16,0,0">
                 <Button x:Name="TestKeyButton" DockPanel.Dock="Right" Content="Tester la clé"
                         Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"/>
-                <PasswordBox x:Name="KeyBox" FontSize="13" VerticalContentAlignment="Center" Padding="8,6"/>
+                <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Clé API Groq" FontSize="13" VerticalContentAlignment="Center" Padding="8,6"/>
             </DockPanel>
             <TextBlock x:Name="KeyStatus" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                        Foreground="{DynamicResource SecondaryBrush}"/>
@@ -49,7 +49,7 @@
                        Text="Vérifions que Plume t'entend."/>
             <StackPanel x:Name="MicDevicePanel" Visibility="Collapsed" Margin="0,14,0,0">
                 <TextBlock Text="Micro" Style="{StaticResource RowTitle}"/>
-                <ComboBox x:Name="MicDeviceBox" MinWidth="260" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                <ComboBox x:Name="MicDeviceBox" AutomationProperties.Name="Micro" MinWidth="260" HorizontalAlignment="Left" Margin="0,6,0,0"/>
             </StackPanel>
             <Border Height="16" CornerRadius="8" Background="{DynamicResource IconBoxBrush}" Margin="0,20,0,0">
                 <Grid x:Name="LevelTrack" ClipToBounds="True">
@@ -65,10 +65,10 @@
         <StackPanel x:Name="StepDictation" Grid.Row="1" Margin="0,20,0,0" Visibility="Collapsed">
             <TextBlock x:Name="DictationInstruction" TextWrapping="Wrap" FontSize="13"
                        Foreground="{DynamicResource InkBrush}"/>
-            <TextBox x:Name="DictationTarget" Style="{StaticResource FieldTextBox}" Margin="0,16,0,0"
+            <TextBox x:Name="DictationTarget" AutomationProperties.Name="Zone d'essai de la dictée" Style="{StaticResource FieldTextBox}" Margin="0,16,0,0"
                      Height="130" TextWrapping="Wrap" AcceptsReturn="True"
                      VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
-            <TextBlock x:Name="DictationSuccess" FontSize="13" Foreground="{DynamicResource GreenBrush}"
+            <TextBlock x:Name="DictationSuccess" FontSize="13" Foreground="{DynamicResource GreenTextBrush}"
                        Margin="0,12,0,0" TextWrapping="Wrap" Visibility="Collapsed"
                        Text="🎉  Bravo, Plume est prêt ! La dictée fonctionne partout : Word, Outlook, Teams, navigateur…"/>
         </StackPanel>

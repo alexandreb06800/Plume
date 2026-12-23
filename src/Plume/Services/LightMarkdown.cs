@@ -93,14 +93,15 @@ public static class LightMarkdown
                     continue;
                 }
             }
-            // Italique *...* (contenu non vide).
-            else if (c == '*')
+            // Italique *...* (contenu non vide). Une étoile de multiplication reste du texte.
+            else if (c == '*' && OpensItalic(line, i))
             {
-                int end = line.IndexOf('*', i + 1);
+                int end = FindItalicEnd(line, i + 1);
                 if (end > i + 1)
                 {
                     FlushNormal();
-                    runs.Add(new InlineRun(InlineKind.Italic, line.Substring(i + 1, end - i - 1)));
+                    // Rendu plat : un gras imbriqué garde son texte, sans ses marqueurs.
+                    runs.Add(new InlineRun(InlineKind.Italic, line.Substring(i + 1, end - i - 1).Replace("**", "")));
                     i = end + 1;
                     continue;
                 }
@@ -111,6 +112,24 @@ public static class LightMarkdown
         }
         FlushNormal();
         return runs;
+    }
+
+    /// <summary>Une étoile ouvre l'italique si elle touche le texte qui suit et n'est pas collée à un mot ou un
+    /// nombre qui précède (« 12 * 3 », « 12*3 » : multiplications).</summary>
+    private static bool OpensItalic(string line, int i)
+        => i + 1 < line.Length && !char.IsWhiteSpace(line[i + 1])
+           && (i == 0 || !char.IsLetterOrDigit(line[i - 1]));
+
+    /// <summary>Étoile fermante : simple (les paires ** sont sautées) et collée au texte qui précède. -1 si absente.</summary>
+    private static int FindItalicEnd(string line, int from)
+    {
+        for (int k = from; k < line.Length; k++)
+        {
+            if (line[k] != '*') continue;
+            if (k + 1 < line.Length && line[k + 1] == '*') { k++; continue; }
+            if (!char.IsWhiteSpace(line[k - 1])) return k;
+        }
+        return -1;
     }
 
     private static bool AllDigits(string s, int end)

@@ -8,11 +8,20 @@
                    Style="{StaticResource RowSubtitle}" MaxWidth="520" Margin="2,-12,0,10"/>
 
         <ListBox x:Name="StyleList" BorderThickness="0" Background="Transparent" AllowDrop="True"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                 AutomationProperties.Name="Styles du menu">
+            <!-- Sans ScrollViewer interne : la liste est affichée en entier, et la molette fait défiler la page. -->
+            <ListBox.Template>
+                <ControlTemplate TargetType="ListBox">
+                    <Border Background="{TemplateBinding Background}">
+                        <ItemsPresenter/>
+                    </Border>
+                </ControlTemplate>
+            </ListBox.Template>
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="Margin" Value="0,0,0,6"/>
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="ListBoxItem">
@@ -33,6 +42,7 @@
                                         <!-- Étoile favori -->
                                         <ToggleButton Grid.Column="1" IsChecked="{Binding IsFavorite, Mode=TwoWay}"
                                                       Click="FavoriteToggle_Click" Cursor="Hand"
+                                                      AutomationProperties.Name="{Binding Name, StringFormat='Favori : {0}'}"
                                                       Background="Transparent" BorderThickness="0"
                                                       Content="{Binding FavGlyph}" FontSize="15" Margin="0,0,8,0"
                                                       VerticalAlignment="Center"/>
@@ -42,7 +52,8 @@
                                         </StackPanel>
                                         <!-- Interrupteur Visible dans le menu -->
                                         <CheckBox Grid.Column="3" IsChecked="{Binding ShowInMenu, Mode=TwoWay}"
-                                                  Click="ShowInMenuToggle_Click" Style="{StaticResource ToggleSwitch}"
+                                                  Click="ShowInMenuToggle_Click"
+                                                  AutomationProperties.Name="{Binding Name, StringFormat='Visible dans le menu : {0}'}" Style="{StaticResource ToggleSwitch}"
                                                   VerticalAlignment="Center"/>
                                     </Grid>
                                 </Border>
@@ -79,7 +90,7 @@
                             <TextBlock Style="{StaticResource RowSubtitle}" Text="Nom affiché dans le menu de la pastille"/>
                         </StackPanel>
                     </Grid>
-                    <TextBox x:Name="StyleNameBox" Style="{StaticResource FieldTextBox}" Margin="54,8,12,0"/>
+                    <TextBox x:Name="StyleNameBox" AutomationProperties.Name="Nom du style" Style="{StaticResource FieldTextBox}" Margin="54,8,12,0"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -98,7 +109,7 @@
                             <TextBlock Style="{StaticResource RowSubtitle}" Text="Le prompt envoyé au modèle pour appliquer ce style"/>
                         </StackPanel>
                     </Grid>
-                    <TextBox x:Name="StylePromptBox" Style="{StaticResource FieldTextBox}"
+                    <TextBox x:Name="StylePromptBox" AutomationProperties.Name="Instructions du style" Style="{StaticResource FieldTextBox}"
                              AcceptsReturn="True" TextWrapping="Wrap" Height="150"
                              VerticalScrollBarVisibility="Auto" Margin="54,8,12,0"/>
                 </StackPanel>
@@ -120,7 +131,7 @@
                             <TextBlock Style="{StaticResource RowSubtitle}"
                                        Text="Coché : tu dictes une instruction à appliquer à la sélection (ou à rédiger si rien n'est sélectionné). Décoché : le prompt est appliqué directement à la sélection."/>
                         </StackPanel>
-                        <CheckBox Grid.Column="2" x:Name="StyleWithVoiceBox" VerticalAlignment="Center"
+                        <CheckBox Grid.Column="2" x:Name="StyleWithVoiceBox" AutomationProperties.Name="Instruction dictée" VerticalAlignment="Center"
                                   Style="{StaticResource ToggleSwitch}"/>
                     </Grid>
                 </StackPanel>
@@ -139,9 +150,9 @@
                     <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource RowTitle}" Text="Résultat dans une fenêtre"/>
                         <TextBlock Style="{StaticResource RowSubtitle}"
-                                   Text="Coché : le résultat s'ouvre dans une fenêtre (Copier / Insérer), sans remplacer le texte sélectionné. Décoché : le résultat remplace la sélection."/>
+                                   Text="Coché : le résultat s'ouvre dans une fenêtre (Copier / Coller la réponse), sans remplacer le texte sélectionné. Décoché : le résultat remplace la sélection."/>
                     </StackPanel>
-                    <CheckBox Grid.Column="2" x:Name="StyleWindowBox" VerticalAlignment="Center"
+                    <CheckBox Grid.Column="2" x:Name="StyleWindowBox" AutomationProperties.Name="Résultat dans une fenêtre" VerticalAlignment="Center"
                               Style="{StaticResource ToggleSwitch}"/>
                 </Grid>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
@@ -164,7 +175,7 @@
                         <TextBlock Grid.Column="2" x:Name="StyleTempValue" Text="0,2" FontSize="12"
                                    VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}"/>
                     </Grid>
-                    <Slider x:Name="StyleTempSlider" Minimum="0" Maximum="1" Value="0.2" Margin="54,6,12,0"
+                    <Slider x:Name="StyleTempSlider" AutomationProperties.Name="Créativité du style" Minimum="0" Maximum="1" Value="0.2" Margin="54,6,12,0"
                             TickFrequency="0.1" IsSnapToTickEnabled="True" SmallChange="0.1" LargeChange="0.2"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
@@ -183,7 +194,7 @@
                         <TextBlock Style="{StaticResource RowTitle}" Text="Modèle IA de ce style"/>
                         <TextBlock Style="{StaticResource RowSubtitle}" Text="« Par défaut » utilise le modèle de nettoyage global (onglet Général)"/>
                     </StackPanel>
-                    <ComboBox Grid.Column="2" x:Name="StyleModelBox" MinWidth="200" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="2" x:Name="StyleModelBox" AutomationProperties.Name="Modèle IA de ce style" MinWidth="200" VerticalAlignment="Center"/>
                 </Grid>
 
                 <TextBlock x:Name="StyleFormError" Foreground="{DynamicResource ErrorBrush}"

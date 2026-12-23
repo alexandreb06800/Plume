@@ -35,7 +35,7 @@ public partial class StyleMenuWindow : Window
         Close();
     }
 
-    public StyleMenuWindow(IReadOnlyList<SelectionStyle> styles, double anchorX, double anchorY, bool hasLastText)
+    public StyleMenuWindow(IReadOnlyList<SelectionStyle> styles, ScreenInfo screen, double anchorX, double anchorY, bool hasLastText)
     {
         InitializeComponent();
 
@@ -54,12 +54,13 @@ public partial class StyleMenuWindow : Window
         // plusieurs pastilles, une par écran — SystemParameters.WorkArea ne donnerait que l'écran principal).
         Loaded += (_, _) =>
         {
-            // anchorX/anchorY sont en DIP (Left/Top de la pastille) : zone de travail convertie en DIP aussi,
+            // anchorX/anchorY sont en DIP de l'écran de la pastille : zone de travail convertie en DIP aussi,
             // sinon le menu s'ouvre décalé (voire hors écran) sur un écran à 125/150 %.
-            var (l, t, w, h) = ScreenMetrics.WorkAreaDip(ScreenMetrics.ScreenFromDip(anchorX, anchorY));
-            Left = Math.Min(anchorX, l + w - ActualWidth - 4);
-            Top  = Math.Min(anchorY - ActualHeight, t + h - ActualHeight - 4);
-            if (Top < t) Top = t + 4;
+            var (l, t, w, h) = ScreenMetrics.WorkAreaDip(screen);
+            var x = Math.Min(anchorX, l + w - ActualWidth - 4);
+            var y = Math.Min(anchorY - ActualHeight, t + h - ActualHeight - 4);
+            if (y < t) y = t + 4;
+            ScreenMetrics.MoveToDip(new System.Windows.Interop.WindowInteropHelper(this).Handle, screen, x, y);
             Activate();
         };
         Deactivated += (_, _) => CloseOnce();
@@ -99,6 +100,7 @@ public partial class StyleMenuWindow : Window
             Content = content,
             Style = (Style)FindResource("MenuItem") // survol lisible (voir StyleMenuWindow.xaml)
         };
+        System.Windows.Automation.AutomationProperties.SetName(btn, text); // contenu composé (étoile + texte) : sans nom sinon
         btn.Click += (_, _) => onClick();
         ItemsHost.Children.Add(btn);
         return btn;

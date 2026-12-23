@@ -5,7 +5,6 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using Plume.Services;
-using Brush = System.Windows.Media.Brush;
 using FontFamily = System.Windows.Media.FontFamily;
 
 namespace Plume.Views;
@@ -92,28 +91,30 @@ public partial class AnswerWindow : Window
     {
         _lastAnswer = answer;
 
-        Conversation.Children.Add(new TextBlock
+        var questionBlock = new TextBlock
         {
             Text = question,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, Conversation.Children.Count == 0 ? 0 : 14, 0, 4),
-            Foreground = (Brush)FindResource("SecondaryBrush")
-        });
+            Margin = new Thickness(0, Conversation.Children.Count == 0 ? 0 : 14, 0, 4)
+        };
+        // Référence de ressource (et non pinceau figé) : la couleur suit un changement de thème fenêtre ouverte.
+        questionBlock.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryBrush");
+        Conversation.Children.Add(questionBlock);
         Conversation.Children.Add(RenderAnswer(answer));
 
         Scroller.ScrollToEnd();
     }
 
     /// <summary>Construit l'affichage WPF d'une réponse à partir du markdown léger parsé.</summary>
-    private StackPanel RenderAnswer(string answer)
+    private static StackPanel RenderAnswer(string answer)
     {
-        var ink = (Brush)FindResource("InkBrush");
         var panel = new StackPanel();
 
         foreach (var block in LightMarkdown.Parse(answer))
         {
-            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ink };
+            var tb = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            tb.SetResourceReference(TextBlock.ForegroundProperty, "InkBrush");
 
             if (block.Kind == BlockKind.Bullet)
             {

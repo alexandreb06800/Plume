@@ -101,6 +101,42 @@ public class MarkdownHtmlTests
         Assert.Equal("<div>Bonne <b>journée</b> à bientôt</div>", fragment);
     }
 
+    // ---- Multiplications et blocs de code (audit du 22/12, n° 16 et 43) ----
+
+    [Fact]
+    public void Copie_Multiplication_GardeSesEtoiles()
+    {
+        Assert.Equal("12 * 3 * 2 = 72", MarkdownHtml.ToPlainText("12 * 3 * 2 = 72"));
+        Assert.Equal("<div>12 * 3 * 2 = 72</div>", MarkdownHtml.ToHtml("12 * 3 * 2 = 72"));
+    }
+
+    [Fact]
+    public void ToPlainText_BlocDeCode_RecopieTelQuel()
+    {
+        Assert.Equal("Voici :\r\n```python\r\ndef f(*a, *b):\r\n    if a:\r\n\r\n\t\treturn **a\r\n```\r\nfin",
+            MarkdownHtml.ToPlainText("Voici :\n```python\ndef f(*a, *b):\n    if a:\n\n\t\treturn **a\n```\n  *fin*"));
+    }
+
+    [Fact]
+    public void ToPlainText_BlocDeCodeNonFerme_GardeLIndentation()
+    {
+        Assert.Equal("```\r\n    x", MarkdownHtml.ToPlainText("```\n    x"));
+    }
+
+    [Fact]
+    public void ToPlainText_CodeSurUneLigne_NOuvrePasDeBloc()
+    {
+        Assert.Equal("gras", MarkdownHtml.ToPlainText("```x```\n**gras**").Split("\r\n")[1]);
+    }
+
+    [Fact]
+    public void ToHtml_BlocDeCode_IndentationInsecableEtEchappee()
+    {
+        const string div = "<div style=\"font-family:Consolas,monospace\">";
+        Assert.Equal($"{div}```</div>{div}&nbsp;&nbsp;a &lt; *b*</div>{div}```</div><div><i>c</i></div>",
+            MarkdownHtml.ToHtml("```\n  a < *b*\n```\n*c*"));
+    }
+
     private static int ExtractOffset(string cfHtml, string key)
     {
         int i = cfHtml.IndexOf(key, StringComparison.Ordinal);

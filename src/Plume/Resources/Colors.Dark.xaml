@@ -6,12 +6,16 @@
     <Color x:Key="SurfaceColor">#FF232429</Color>
     <Color x:Key="SurfaceAltColor">#FF2B2C33</Color>
     <Color x:Key="InkColor">#FFF2F2F5</Color>
-    <Color x:Key="SecondaryColor">#FF9B9BA3</Color>
-    <Color x:Key="TertiaryColor">#FF76767E</Color>
+    <Color x:Key="SecondaryColor">#FFA6A6AE</Color>
+    <Color x:Key="TertiaryColor">#FF94949C</Color>
     <Color x:Key="HairlineColor">#16FFFFFF</Color>
     <Color x:Key="HoverColor">#1AFFFFFF</Color>
-    <Color x:Key="VioletColor">#FF7C5CFF</Color>
-    <Color x:Key="VioletHoverColor">#FF8E73FF</Color>
+    <Color x:Key="VioletColor">#FF7654FC</Color>
+    <Color x:Key="VioletHoverColor">#FF6B4DEB</Color>
+    <!-- Textes colorés (lien, version, « Clé configurée ») et texte posé sur le violet : 4,5:1 au moins. -->
+    <Color x:Key="VioletTextColor">#FFA594FF</Color>
+    <Color x:Key="GreenTextColor">#FF34C759</Color>
+    <Color x:Key="OnVioletColor">#FFFFFFFF</Color>
     <Color x:Key="StarColor">#FFF5A300</Color>
     <Color x:Key="GreenColor">#FF34C759</Color>
     <Color x:Key="ErrorColor">#FFFF6B5E</Color>
@@ -42,6 +46,9 @@
     <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}"/>
     <SolidColorBrush x:Key="VioletBrush" Color="{StaticResource VioletColor}"/>
     <SolidColorBrush x:Key="VioletHoverBrush" Color="{StaticResource VioletHoverColor}"/>
+    <SolidColorBrush x:Key="VioletTextBrush" Color="{StaticResource VioletTextColor}"/>
+    <SolidColorBrush x:Key="GreenTextBrush" Color="{StaticResource GreenTextColor}"/>
+    <SolidColorBrush x:Key="OnVioletBrush" Color="{StaticResource OnVioletColor}"/>
     <SolidColorBrush x:Key="StarBrush" Color="{StaticResource StarColor}"/>
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
