@@ -4,6 +4,14 @@
 
 ---
 
+## 5.4.20 — Texte sûr, réglages fiables, affichage juste ✅ (livrée le 2026-12-23)
+Demande : corrections de l'audit du 2026-12-22 (49 erreurs), en 5 lots livrés ensemble.
+- **Texte (lot A)** : réponse coupée par le modèle ou raisonnement non fermé jamais insérés (`CleanupService`, `AgentChatService`) ; collage seulement si la fenêtre cible est au premier plan (`InsertionService`) ; bonne cible pour une dictée lancée depuis l'icône (`AppWindowFinder`) ; « Coller la réponse » colle la réponse affichée ; réponse de suivi conservée si la fenêtre est fermée ; saut de ligne final de la sélection conservé.
+- **Réglages (lot B)** : modèle, clé collée, micro et créativité enregistrés tout de suite ; fichier de réglages occupé, clé indéchiffrable ou historique illisible jamais écrasés en silence ; échec d'enregistrement affiché.
+- **Dictée et icône (lot C)** : micro coupé en cours d'écoute → ce qui est enregistré est traité ; dictée muette expliquée ; icône recréée après un redémarrage de l'Explorateur ; « à la ligne » répété ou ponctué ; presse-papiers verrouillé sans figer l'interface. Non fait : « Réessayer » après un échec de transcription (décision à prendre).
+- **Affichage (lot D)** : pastille juste à toute échelle et sur plusieurs écrans, sans prise de focus ; Réglages toujours visibles sur un petit écran ; contrastes, boutons désactivés, noms pour les lecteurs d'écran ; multiplications et blocs de code intacts dans les réponses.
+- **Mise à jour et outils (lot E)** : `UpdateService.DownloadAsync` borné à 2 minutes au total, archive incomplète supprimée ; `DiagLogService` : verrou commun à toutes les instances ; `ModelUpdateService` : nombre géant ignoré dans un identifiant ; « Vérifier les modèles » étendu à l'assistant vocal et aux styles (`AssistantAndStyleUses`, modèles du catalogue seulement) ; `publish-release.ps1` relit l'état chez GitHub avant toute suppression ; `LivraisonTests` contrôle la cohérence de la version (À propos, roadmap, archive) et du dépôt ; README, recette et doc de confidentialité corrigés.
+
 ## 5.4.19 — Plus léger ✅ (livrée le 2026-10-17)
 Demande : corrections de l'audit du 2026-10-16, lot 4.
 - `Plume.csproj` : paquet `NAudio` remplacé par son sous-paquet `NAudio.WinMM` (le code n'utilise que `WaveInEvent`, `WaveOutEvent`, `WaveFormat`, `WaveFileReader`, `WaveInEventArgs`, `StoppedEventArgs`). Dépendances embarquées : `NAudio.Core` et `NAudio.WinMM` seulement. Exe publié : 1 303 662 → 989 051 octets (−314 611, −24,1 %).
