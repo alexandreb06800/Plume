@@ -25,11 +25,12 @@ public partial class DictationController
                 _selection.RestoreClipboard(_commandSelection);
                 _commandSelection = null;
             }
-            SetVisual(DictationVisual.Idle);
             _activeStyle = null;
             _state = State.Idle;
+            ReportError(_micLost ? "Micro déconnecté : rien n'a été capté." : NothingHeard);
             return;
         }
+        if (_micLost) _tray.ShowBalloon("Plume", "Micro déconnecté : Plume transcrit ce qui a été capté.");
 
         if (_mode == Mode.Agent) { await ProcessAgent(wav); return; }
         if (_mode == Mode.Command) { await ProcessCommand(wav); return; }
@@ -62,7 +63,7 @@ public partial class DictationController
             // quand même au nettoyage, qui peut alors inventer du contenu à partir de rien.
             if (string.IsNullOrWhiteSpace(raw))
             {
-                SetVisual(DictationVisual.Idle);
+                ReportError(NothingHeard);
                 return;
             }
 

@@ -1,6 +1,9 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
+using System.Windows.Threading;
+using Plume.Models;
+using Plume.Services;
 
 namespace Plume;
 
@@ -12,6 +15,7 @@ public class TrayIcon : IDisposable
     private const int WM_LBUTTONDBLCLK = 0x0203;
     private const int WM_RBUTTONUP = 0x0205;
     private const uint WM_NULL = 0x0000;
+    private const int WM_CLOSE = 0x0010;
 
     private const uint NIM_ADD = 0, NIM_MODIFY = 1, NIM_DELETE = 2;
     private const uint NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04, NIF_INFO = 0x10;
@@ -21,7 +25,6 @@ public class TrayIcon : IDisposable
     private const uint TPM_RIGHTBUTTON = 0x0002, TPM_RETURNCMD = 0x0100;
 
     private const uint IMAGE_ICON = 1, LR_LOADFROMFILE = 0x10;
-    private static readonly IntPtr HWND_MESSAGE = new(-3);
     private static readonly IntPtr IDI_APPLICATION = new(32512);
 
     // Identifiants des entrées du menu contextuel.
@@ -96,6 +99,7 @@ public class TrayIcon : IDisposable
     private readonly Func<string?> _getLastText;
     private bool _startupChecked;
     private bool _disposed;
+    private DispatcherTimer? _addRetryTimer; // l'icône n'a pas pu être ajoutée : nouveaux essais en cours
 
     public TrayIcon(Action onToggleDictation, Action onOpenSettings, Action onQuit,
                     Func<bool> isStartupEnabled, Action<bool> onSetStartup,
@@ -108,13 +112,7 @@ public class TrayIcon : IDisposable
         _getLastText = getLastText;
         _startupChecked = isStartupEnabled(); // état initial de la coche ; RefreshStartup la met à jour ensuite
 
-        // Fenêtre message-only pour recevoir les clics de l'icône (même motif que HotkeyService).
-        var parameters = new HwndSourceParameters("PlumeTrayWindow")
-        {
-            ParentWindow = HWND_MESSAGE,
-            WindowStyle = 0
-        };
-        _source = new HwndSource(parameters);
+        _source = new HwndSource(WindowParameters());
         _source.AddHook(WndProc);
 
         // Explorer peut redémarrer : il faut alors ré-ajouter l'icône (NotifyIcon le faisait tout seul).
@@ -122,6 +120,20 @@ public class TrayIcon : IDisposable
 
         _hIcon = LoadTrayIcon();
         AddIcon();
+    }
+
+    /// <summary>Fenêtre ordinaire jamais affichée, qui reçoit les clics de l'icône. PAS une fenêtre message-only
+    /// (comme HotkeyService) : celles-ci ne reçoivent pas les messages diffusés, dont « TaskbarCreated », et
+    /// l'icône ne revenait donc jamais après un redémarrage de l'Explorateur.</summary>
+    public static HwndSourceParameters WindowParameters()
+    {
+        const int WS_POPUP = unchecked((int)0x80000000), WS_EX_TOOLWINDOW = 0x80;
+        return new HwndSourceParameters("PlumeTrayWindow", 0, 0)
+        {
+            ParentWindow = IntPtr.Zero,
+            WindowStyle = WS_POPUP,                 // sans WS_VISIBLE
+            ExtendedWindowStyle = WS_EX_TOOLWINDOW  // absente d'Alt+Tab
+        };
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -138,6 +150,10 @@ public class TrayIcon : IDisposable
         {
             AddIcon();
         }
+        else if (msg == WM_CLOSE)
+        {
+            handled = true; // fermeture demandée de l'extérieur : sans cette fenêtre, l'icône ne répondrait plus
+        }
         return IntPtr.Zero;
     }
 
@@ -151,14 +167,29 @@ public class TrayIcon : IDisposable
         szInfoTitle = ""
     };
 
+    /// <summary>Ajoute l'icône ; en cas d'échec (Explorateur pas encore prêt), réessaie toutes les 2 s pendant ~1 min.</summary>
     private void AddIcon()
+    {
+        _addRetryTimer?.Stop();
+        _addRetryTimer = null;
+        if (TryAddIcon()) return;
+
+        int attempts = 0;
+        var timer = _addRetryTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) => { if (TryAddIcon() || ++attempts >= 30) timer.Stop(); };
+        timer.Start();
+    }
+
+    private bool TryAddIcon()
     {
         var data = BaseData();
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = WM_TRAYICON;
         data.hIcon = _hIcon;
         data.szTip = "Plume — dictée vocale";
-        Shell_NotifyIcon(NIM_ADD, ref data);
+        // L'ajout échoue aussi si l'icône est déjà là (« TaskbarCreated » est diffusé à un changement d'échelle) :
+        // la modification réussit alors, et il n'y a rien à réessayer.
+        return Shell_NotifyIcon(NIM_ADD, ref data) || Shell_NotifyIcon(NIM_MODIFY, ref data);
     }
 
     private static IntPtr LoadTrayIcon()
@@ -215,18 +246,19 @@ public class TrayIcon : IDisposable
         }
     }
 
-    /// <summary>Copie la dernière dictée dans le presse-papiers ; notification discrète, jamais de crash.
+    /// <summary>Copie la dernière dictée dans le presse-papiers ; notification dans tous les cas, jamais de crash.
     /// Partagée par le menu tray et le menu de la pastille.</summary>
     public void CopyLast()
     {
         var text = _getLastText();
         if (string.IsNullOrEmpty(text)) return; // entrée grisée en principe : double garde
-        try
+        bool copied = false;
+        if (ClipboardSnapshot.WaitUntilFree())
         {
-            Clipboard.SetText(text);
-            ShowBalloon("Plume", "Copié ✓");
+            try { Clipboard.SetText(InsertionService.ToWindowsLineEnds(text)); copied = true; }
+            catch { /* verrouillé entre-temps : signalé ci-dessous */ }
         }
-        catch { /* presse-papiers verrouillé : pas de crash */ }
+        ShowBalloon("Plume", copied ? "Copié ✓" : "Presse-papiers occupé par un autre programme : rien n'a été copié. Réessaie.");
     }
 
     /// <summary>Reflète l'état « Démarrer avec Windows » dans le menu (sans redéclencher la sauvegarde).</summary>
@@ -247,6 +279,7 @@ public class TrayIcon : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _addRetryTimer?.Stop();
         var data = BaseData();
         Shell_NotifyIcon(NIM_DELETE, ref data);
         _source.RemoveHook(WndProc);

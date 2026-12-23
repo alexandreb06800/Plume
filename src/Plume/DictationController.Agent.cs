@@ -36,6 +36,9 @@ public partial class DictationController
                 StartListening(mode, vk, style);
                 if (_state == State.Listening) StartReleasePolling();
             }
+            // Lancée depuis le menu de la pastille : aucune touche à relâcher, l'appui l'arrête (comme la dictée).
+            else if (_state == State.Listening && mode == _mode && PressStopsListening(hold: true, _listeningVk))
+                StopAndProcess();
         }
         else
         {
@@ -65,7 +68,7 @@ public partial class DictationController
             var question = await _stt.TranscribeAsync(wav, cfg.SttModel, apiKey, groqKey, cfg.Vocabulary, cts.Token, TranscriptionService.TimeoutFor(wav.Length));
             if (string.IsNullOrWhiteSpace(question))
             {
-                SetVisual(DictationVisual.Idle);
+                ReportError(NothingHeard);
                 return;
             }
 
@@ -149,9 +152,7 @@ public partial class DictationController
             }
 
             // Restaure le presse-papiers courant après le collage (insertion transparente).
-            var previous = ClipboardSnapshot.Capture();
-
-            var pasted = _insertion.PasteAndRestore(MarkdownHtml.ToPlainText(answer), _agentOrigin, previous);
+            var pasted = _insertion.Paste(MarkdownHtml.ToPlainText(answer), _agentOrigin);
             if (pasted == PasteResult.Pasted)
                 _answerWindow?.Close(); // succès → fermeture (Closed efface session + origine)
             else

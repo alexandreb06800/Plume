@@ -8,6 +8,7 @@ public sealed class CapturedSelection
 {
     public string? Text { get; init; } // null/vide = aucune sélection
     public ClipboardSnapshot Original { get; init; } = ClipboardSnapshot.Empty(); // presse-papiers avant capture
+    public bool ClipboardBusy { get; init; } // presse-papiers verrouillé : rien n'a été lu ni écrit, rien à restaurer
 }
 
 /// <summary>
@@ -17,6 +18,11 @@ public sealed class CapturedSelection
 /// </summary>
 public class SelectionService
 {
+    private readonly Action<ClipboardSnapshot> _restoreLater;
+
+    /// <param name="restoreLater">Appelé si le presse-papiers est verrouillé au moment de le restaurer.</param>
+    public SelectionService(Action<ClipboardSnapshot> restoreLater) => _restoreLater = restoreLater;
+
     private const string Sentinel = "PLUME_SENTINEL";
     private const int PollMs = 30;
     private const int TimeoutMs = 600;
@@ -60,10 +66,11 @@ public class SelectionService
     /// reste fluide). À appeler SUR le thread UI (le presse-papiers WPF exige le thread STA).</summary>
     public async Task<CapturedSelection> CaptureSelectionAsync()
     {
+        if (!ClipboardSnapshot.WaitUntilFree()) return new CapturedSelection { ClipboardBusy = true };
         var original = ClipboardSnapshot.Capture();
 
         try { ClipboardSnapshot.SetTextExcludedFromHistory(Sentinel); }
-        catch { return new CapturedSelection { Text = null, Original = original }; }
+        catch { return new CapturedSelection { ClipboardBusy = true }; }
 
         SendCtrlC();
 
@@ -73,6 +80,7 @@ public class SelectionService
         {
             await Task.Delay(PollMs); // non-bloquant : rend la main au message loop UI
             waited += PollMs;
+            if (!ClipboardSnapshot.WaitUntilFree(0)) continue; // l'app est en train d'écrire : relire au tour suivant
             try { after = Clipboard.ContainsText() ? Clipboard.GetText() : null; } catch { after = null; }
             if (after != Sentinel) break; // l'app a écrit la sélection
         }
@@ -85,8 +93,11 @@ public class SelectionService
     }
 
     /// <summary>Restaure le presse-papiers tel qu'il était avant la capture (texte, image, fichiers ou vide).
-    /// Ne lève jamais.</summary>
-    public void RestoreClipboard(CapturedSelection sel) => sel.Original.Restore();
+    /// Presse-papiers verrouillé : restauration confiée à `restoreLater`. Ne lève jamais.</summary>
+    public void RestoreClipboard(CapturedSelection sel)
+    {
+        if (!sel.Original.Restore()) _restoreLater(sel.Original);
+    }
 
     private static void SendCtrlC()
     {

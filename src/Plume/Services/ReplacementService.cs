@@ -38,24 +38,30 @@ public static class ReplacementService
     // le test (?![ \t]*[,\.]?[ \t]*\d) la laisse intacte.
     // Avant la commande : blancs y compris retours à la ligne (\s) — le nettoyage peut avoir placé la commande
     // en tête de ligne (« retour.\nÀ la ligne, je… ») ; sans ça, le saut s'ajoutait au sien (« retour.\n.\nJe »).
+    // « nouvelle ligne de / du / d' » est du texte (« une nouvelle ligne de produits ») ; avec une ponctuation entre
+    // les deux (« nouvelle ligne, de… »), c'est bien une commande.
+    private const string LineBreakCommand =
+        @"\b(?<cmd>nouveau paragraphe|retour à la ligne|à la ligne|nouvelle ligne(?![ \t]+(?:d[eu]\b|d['’])))\b(?![ \t]*[,\.]?[ \t]*\d)";
+
+    // Les commandes qui se suivent sont prises en un seul bloc : une par une, la première absorbait le « à » de la suivante.
     private static readonly Regex LineBreakPattern = new(
-        @"\s*([,\.]?)\s*\b(nouveau paragraphe|retour à la ligne|à la ligne|nouvelle ligne)\b(?![ \t]*[,\.]?[ \t]*\d)[ \t]*[,\.]?[ \t]*(\p{L})?",
+        $@"\s*(?<avant>[,\.]?)\s*{LineBreakCommand}(?:\s*[,;\.]?\s*{LineBreakCommand})*[ \t]*[,;\.]?[ \t]*(?<suite>\p{{L}})?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
     /// Transforme les commandes vocales de saut de ligne (« à la ligne », « nouveau paragraphe »…)
     /// en vrais retours à la ligne. Absorbe la ponctuation et les blancs adjacents, clôt la phrase précédente
-    /// par un point s'il n'y a pas déjà une ponctuation finale (« ? », « ! »…), et met en majuscule la lettre
-    /// qui suit le saut. Fonction pure (aucun état, aucune I/O).
+    /// par un point s'il n'y a pas déjà une ponctuation finale (« ? », « ! », « ; »…), et met en majuscule la lettre
+    /// qui suit le saut. Commandes répétées : un saut par commande. Fonction pure (aucun état, aucune I/O).
     /// </summary>
     public static string ApplyLineBreaks(string text)
     {
         if (string.IsNullOrEmpty(text)) return text;
         return LineBreakPattern.Replace(text, m =>
         {
-            var estParagraphe = string.Equals(m.Groups[2].Value, "nouveau paragraphe", StringComparison.OrdinalIgnoreCase);
-            var saut = estParagraphe ? "\n\n" : "\n";
-            var lettreSuivante = m.Groups[3].Value;
+            var saut = string.Concat(m.Groups["cmd"].Captures.Select(c =>
+                string.Equals(c.Value, "nouveau paragraphe", StringComparison.OrdinalIgnoreCase) ? "\n\n" : "\n"));
+            var lettreSuivante = m.Groups["suite"].Value;
             var suite = lettreSuivante.Length > 0 ? lettreSuivante.ToUpperInvariant() : "";
 
             // Ponctuation de clôture : rien en tout début de texte ; le point s'il a été absorbé par le motif ;
@@ -63,8 +69,8 @@ public static class ReplacementService
             var avant = text[..m.Index].TrimEnd();
             string cloture;
             if (avant.Length == 0) cloture = "";
-            else if (m.Groups[1].Value == ".") cloture = ".";
-            else cloture = ".?!…:".Contains(avant[^1]) ? "" : ".";
+            else if (m.Groups["avant"].Value == ".") cloture = ".";
+            else cloture = ".?!…:;".Contains(avant[^1]) ? "" : ".";
             return cloture + saut + suite;
         });
     }

@@ -32,7 +32,7 @@ public partial class DictationController : IDisposable
     private readonly TranscriptionService _stt;
     private readonly CleanupService _cleanup;
     private readonly InsertionService _insertion = new();
-    private readonly SelectionService _selection = new();
+    private readonly SelectionService _selection;
     private readonly AgentChatService _agent;
     private readonly DiagLogService _diagLog = new();
 
@@ -68,6 +68,7 @@ public partial class DictationController : IDisposable
     private bool _micOpening;            // true pendant l'ouverture asynchrone du micro
     private bool _cancelMicOnOpen;       // Cancel() a été appelé pendant l'ouverture : fermer dès que prêt
     private bool _stopRequestedDuringOpen; // StopAndProcess() a été appelé pendant l'ouverture : traiter dès que prêt
+    private bool _micLost;               // micro disparu pendant cette écoute : on transcrit ce qui a été capté
     private System.Diagnostics.Stopwatch? _micStopwatch; // mesure appui → micro ouvert → premier buffer (debug)
 
     // Jeton de génération : incrémenté à chaque démarrage d'écoute et à chaque annulation. Les flux
@@ -108,6 +109,8 @@ public partial class DictationController : IDisposable
         _tray.ShowBalloon("Plume", message);
     }
 
+    private const string NothingHeard = "Rien entendu. Vérifie ton micro, puis réessaie.";
+
     /// <summary>Niveau vocal capté (0..1, pic brut par bloc audio) : anime les barres de la pastille pendant l'écoute.</summary>
     public event Action<float>? LevelChanged;
 
@@ -134,6 +137,7 @@ public partial class DictationController : IDisposable
         _stt = new TranscriptionService(_http);
         _cleanup = new CleanupService(_http);
         _agent = new AgentChatService(_http);
+        _selection = new SelectionService(_insertion.RestoreLater);
 
         // Préchauffe les connexions Groq et OpenRouter en tâche de fond (DNS + TLS + pool) : tue le
         // « démarrage à froid » de la 1re dictée (STT comme nettoyage) sans bloquer l'ouverture.
@@ -166,11 +170,19 @@ public partial class DictationController : IDisposable
         }));
         // Micro disparu pendant l'écoute (débranché, casque Bluetooth éteint…) : sans ce retour, la pastille
         // resterait figée en écoute jusqu'à Échap ou la coupure durée max, sans qu'on sache pourquoi.
+        // Ce qui a été capté est transcrit. Exception : la commande vocale, dont l'instruction tronquée
+        // (« supprime… ») modifierait le document ; elle est annulée.
         _audio.DeviceLost += () => Application.Current.Dispatcher.Invoke(() =>
         {
             if (_state != State.Listening) return; // déjà arrêté/en traitement entre-temps : rien à faire
-            Cancel();
-            ReportError("Micro déconnecté.");
+            if (_mode == Mode.Command)
+            {
+                Cancel();
+                ReportError("Micro déconnecté : commande annulée, rien n'a été modifié.");
+                return;
+            }
+            _micLost = true;
+            StopAndProcess();
         });
         _hotkey.EscapePressed += () => Application.Current.Dispatcher.Invoke(Cancel);
     }
@@ -193,11 +205,16 @@ public partial class DictationController : IDisposable
                 // En MAINTIEN, l'arrêt se fait au relâchement de la touche (surveillance), PAS sur un nouvel
                 // appui : Windows renvoie une auto-répétition du raccourci tant que la touche est tenue, et la
                 // traiter comme « 2e appui » couperait l'écoute au bout de ~500 ms. On l'ignore donc en maintien.
-                if (!hold && _mode == Mode.Dictation) StopAndProcess();
+                // Lancée sans touche (double-clic, menu), l'écoute n'a pas de relâchement à attendre : l'appui l'arrête.
+                if (_mode == Mode.Dictation && PressStopsListening(hold, _listeningVk)) StopAndProcess();
                 break;
             case State.Working: break;
         }
     }
+
+    /// <summary>Un appui sur le raccourci arrête-t-il l'écoute en cours ? Toujours en bascule ; en maintien,
+    /// seulement si l'écoute a été lancée sans touche (vk 0). Pur et testable.</summary>
+    public static bool PressStopsListening(bool hold, uint listeningVk) => !hold || listeningVk == 0;
 
     /// <summary>Arrête l'écoute en cours (dictée ou style avec voix) et lance le traitement, comme un second
     /// appui sur le raccourci. Utilisé par la pastille quand elle affiche le bouton Stop.</summary>
@@ -319,6 +336,7 @@ public partial class DictationController : IDisposable
         _micOpening = true;
         _cancelMicOnOpen = false;
         _stopRequestedDuringOpen = false;
+        _micLost = false;
         _micStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
         int session = ++_sessionId; // nouvelle session : les callbacks d'une ouverture précédente deviennent caducs

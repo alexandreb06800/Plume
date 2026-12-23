@@ -71,10 +71,15 @@ public class InsertionService
     public PasteResult Paste(string text, IntPtr targetWindow)
     {
         if (string.IsNullOrEmpty(text)) return PasteResult.EmptyText;
+        if (!ClipboardSnapshot.WaitUntilFree()) return PasteResult.ClipboardBusy; // avant la sauvegarde : voir Capture
         // Sauvegarde du presse-papiers courant (texte, image ou fichiers), puis collage en le restaurant ensuite.
         var previous = ClipboardSnapshot.Capture();
         return PasteAndRestore(text, targetWindow, previous);
     }
+
+    /// <summary>Fins de ligne Windows (CRLF), attendues dans le presse-papiers : les anciens champs de saisie
+    /// ignorent un LF seul et colleraient tout sur une ligne. Un CRLF déjà présent n'est pas doublé. Pur et testable.</summary>
+    public static string ToWindowsLineEnds(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
     /// <summary>Colle `text` au curseur (presse-papiers + Ctrl+V), puis restaure le presse-papiers vers
     /// `restoreTo` (ou le vide si null). Utilisé par la reformulation, qui doit restaurer le presse-papiers
@@ -107,7 +112,7 @@ public class InsertionService
 
         // Marqué comme transitoire : la dictée n'a pas sa place dans l'historique du presse-papiers (Win+V)
         // ni dans le presse-papiers infonuagique, même si elle n'y reste que le temps du Ctrl+V.
-        try { ClipboardSnapshot.SetTextExcludedFromHistory(text); }
+        try { ClipboardSnapshot.SetTextExcludedFromHistory(ToWindowsLineEnds(text)); }
         catch
         {
             // Presse-papiers verrouillé : rien n'a été modifié. Ne pas perdre une restauration héritée —
@@ -125,22 +130,29 @@ public class InsertionService
     }
 
     /// <summary>Programme la restauration du presse-papiers dans 400 ms. Une insertion plus récente
-    /// peut la reprendre à son compte entre-temps (voir `_pendingRestore` dans PasteAndRestore).</summary>
+    /// peut la reprendre à son compte entre-temps (voir `_pendingRestore` dans PasteAndRestore).
+    /// Presse-papiers verrouillé à l'échéance : nouvel essai toutes les 400 ms (~10 s au plus), sans figer
+    /// l'interface — abandonner perdrait définitivement le contenu de l'utilisateur.</summary>
     private void ArmRestore(ClipboardSnapshot snapshot)
     {
+        _restoreTimer?.Stop();
         _pendingRestore = snapshot;
+        int attempts = 0;
         var timer = _restoreTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         timer.Tick += (_, _) =>
         {
+            if (_restoreTimer != timer) { timer.Stop(); return; } // une insertion plus récente a repris la restauration à son compte
+            if (!snapshot.Restore() && ++attempts < 25) return;
             timer.Stop();
-            if (_restoreTimer != timer) return; // une insertion plus récente a repris la restauration à son compte
             _restoreTimer = null;
-            var pending = _pendingRestore;
             _pendingRestore = null;
-            pending?.Restore();
         };
         timer.Start();
     }
+
+    /// <summary>Restauration impossible tout de suite (presse-papiers verrouillé) : la programme. Une restauration
+    /// déjà en attente est gardée, c'est elle qui détient le vrai contenu de l'utilisateur.</summary>
+    public void RestoreLater(ClipboardSnapshot snapshot) => ArmRestore(_pendingRestore ?? snapshot);
 
     /// <summary>Redonne le focus à la fenêtre cible (AttachThreadInput lève la restriction SetForegroundWindow).
     /// Utilisé avant le collage, et avant une capture de sélection (Ctrl+C synthétique) déclenchée depuis

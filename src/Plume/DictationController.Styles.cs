@@ -46,7 +46,7 @@ public partial class DictationController
             if (string.IsNullOrWhiteSpace(instruction))
             {
                 if (sel is not null) _selection.RestoreClipboard(sel);
-                SetVisual(DictationVisual.Idle);
+                ReportError(NothingHeard);
                 return;
             }
 
@@ -148,6 +148,8 @@ public partial class DictationController
         _ = ApplyWrittenStyleAsync(style, cfg, targetWindow);
     }
 
+    private const string ClipboardBusyForStyle = "Presse-papiers occupé par un autre programme : style non appliqué. Réessaie.";
+
     /// <summary>Style écrit : capture la sélection, applique le prompt, remplace la sélection.</summary>
     private async Task ApplyWrittenStyleAsync(SelectionStyle style, AppConfig cfg, IntPtr targetWindow = default)
     {
@@ -174,10 +176,16 @@ public partial class DictationController
             await Task.Delay(30);
 
             var sel = await _selection.CaptureSelectionAsync();
+            if (sel.ClipboardBusy)
+            {
+                if (session == _sessionId) ReportError(ClipboardBusyForStyle);
+                return;
+            }
             if (string.IsNullOrWhiteSpace(sel.Text))
             {
                 _selection.RestoreClipboard(sel);
-                SetVisual(DictationVisual.Idle);
+                // Annulé (Échap) pendant la capture : Cancel() a déjà tout remis au repos, ne rien signaler.
+                if (session == _sessionId) ReportError("Aucun texte sélectionné : sélectionne le texte, puis relance le style.");
                 return;
             }
 
@@ -259,7 +267,16 @@ public partial class DictationController
                 return;
             }
             await Task.Delay(30);
-            _commandSelection = await _selection.CaptureSelectionAsync(); // Text peut être null (pas de sélection)
+            var captured = await _selection.CaptureSelectionAsync(); // Text peut être null (pas de sélection)
+            if (captured.ClipboardBusy)
+            {
+                // Sélection illisible : continuer insérerait le résultat au curseur au lieu de la remplacer.
+                ReportError(ClipboardBusyForStyle);
+                _activeStyle = null;
+                _state = State.Idle;
+                return;
+            }
+            _commandSelection = captured;
 
             _state = State.Idle;
             StartListening(Mode.Command, 0, style);

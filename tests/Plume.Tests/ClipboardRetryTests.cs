@@ -33,4 +33,41 @@ public class ClipboardRetryTests
             ClipboardSnapshot.WithRetry(() => { appels++; throw new InvalidOperationException(); }));
         Assert.Equal(3, appels);
     }
+
+    [Fact]
+    public void WithRetry_EchecLent_NeRecommencePas()
+    {
+        // WPF attend déjà ~1 s en interne sur un presse-papiers verrouillé : pas de 2e essai.
+        int appels = 0;
+        Assert.Throws<InvalidOperationException>(() => ClipboardSnapshot.WithRetry(() =>
+        {
+            appels++;
+            Thread.Sleep(ClipboardSnapshot.MaxWaitMs + 50);
+            throw new InvalidOperationException();
+        }));
+        Assert.Equal(1, appels);
+    }
+
+    [Fact]
+    public void WaitUntil_LibreToutDeSuite_UnSeulEssai()
+    {
+        int essais = 0;
+        Assert.True(ClipboardSnapshot.WaitUntil(() => { essais++; return true; }, 0));
+        Assert.Equal(1, essais);
+    }
+
+    [Fact]
+    public void WaitUntil_LibereEnCoursDeRoute_Reussit()
+    {
+        int essais = 0;
+        Assert.True(ClipboardSnapshot.WaitUntil(() => ++essais == 3, 5000));
+    }
+
+    [Fact]
+    public void WaitUntil_ToujoursVerrouille_RenonceApresLeDelai()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Assert.False(ClipboardSnapshot.WaitUntil(() => false, 60));
+        Assert.InRange(sw.ElapsedMilliseconds, 60, 1000);
+    }
 }

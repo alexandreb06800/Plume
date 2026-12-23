@@ -209,4 +209,36 @@ public class ReplacementServiceTests
     [InlineData("Regarde la nouvelle ligne 12 de la facture")]
     public void ApplyLineBreaks_SuiviDUnNombre_TexteInchange(string texte)
         => Assert.Equal(texte, ReplacementService.ApplyLineBreaks(texte));
+
+    [Theory]
+    [InlineData("Bonjour à la ligne à la ligne merci", "Bonjour.\n\nMerci")]
+    [InlineData("Bonjour, à la ligne, à la ligne, merci", "Bonjour.\n\nMerci")]
+    [InlineData("Bonjour. À la ligne. À la ligne. Merci", "Bonjour.\n\nMerci")]
+    [InlineData("Bonjour.\nÀ la ligne.\nÀ la ligne, merci", "Bonjour.\n\nMerci")]
+    [InlineData("Un retour à la ligne nouvelle ligne à la ligne deux", "Un.\n\n\nDeux")]
+    [InlineData("Merci à la ligne à la ligne", "Merci.\n\n")]
+    public void ApplyLineBreaks_CommandeRepetee_UnSautParCommande(string texte, string attendu)
+        => Assert.Equal(attendu, ReplacementService.ApplyLineBreaks(texte));
+
+    [Theory]
+    [InlineData("des pommes ; à la ligne des poires", "des pommes ;\nDes poires")]
+    [InlineData("des pommes à la ligne ; des poires", "des pommes.\nDes poires")]
+    [InlineData("des pommes ; à la ligne ; des poires", "des pommes ;\nDes poires")]
+    public void ApplyLineBreaks_PointVirgule_GardeAvantAbsorbeApres(string texte, string attendu)
+        => Assert.Equal(attendu, ReplacementService.ApplyLineBreaks(texte));
+
+    [Theory]
+    [InlineData("On lance une nouvelle ligne de produits")]
+    [InlineData("C'est la nouvelle ligne du métro")]
+    [InlineData("Voici une nouvelle ligne d'ordinateurs")]
+    [InlineData("Voici une nouvelle ligne d’ordinateurs")]
+    public void ApplyLineBreaks_NouvelleLigneDe_TexteInchange(string texte)
+        => Assert.Equal(texte, ReplacementService.ApplyLineBreaks(texte));
+
+    [Theory]
+    [InlineData("Fini nouvelle ligne, de plus il pleut", "Fini.\nDe plus il pleut")]
+    [InlineData("Fini nouvelle ligne demain on verra", "Fini.\nDemain on verra")]
+    [InlineData("Fini à la ligne de plus il pleut", "Fini.\nDe plus il pleut")]
+    public void ApplyLineBreaks_ResteUneCommande(string texte, string attendu)
+        => Assert.Equal(attendu, ReplacementService.ApplyLineBreaks(texte));
 }

@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
 
 namespace Plume.Models;
@@ -40,17 +41,44 @@ public sealed class ClipboardSnapshot
     /// <summary>Exécute une opération presse-papiers avec 2 reprises rapprochées (60 ms) : le presse-papiers
     /// peut être tenu un instant par un autre processus (OneDrive, Office…) — même motif que le bouton
     /// Copier d'AnswerWindow. Synchrone et borné (~120 ms au pire), UNIQUEMENT sur échec ; le chemin
-    /// nominal ne paie rien. Relaie la dernière exception si tout échoue.</summary>
+    /// nominal ne paie rien. Relaie la dernière exception si tout échoue.
+    /// Pas de reprise après un essai lent : WPF insiste déjà ~1 s en interne sur un presse-papiers verrouillé,
+    /// recommencer figerait l'interface plusieurs secondes.</summary>
     public static void WithRetry(Action op)
     {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         for (int attempt = 0; ; attempt++)
         {
             try { op(); return; }
-            catch when (attempt < 2)
+            catch when (attempt < 2 && sw.ElapsedMilliseconds < MaxWaitMs)
             {
                 System.Threading.Thread.Sleep(60);
             }
         }
+    }
+
+    /// <summary>Attente max d'un presse-papiers tenu par un autre programme, avant d'y renoncer.</summary>
+    public const int MaxWaitMs = 500;
+
+    [DllImport("user32.dll")] private static extern bool OpenClipboard(IntPtr owner);
+    [DllImport("user32.dll")] private static extern bool CloseClipboard();
+
+    /// <summary>Attend que le presse-papiers soit libre, au plus `maxMs`. À appeler AVANT toute opération WPF, qui
+    /// bloquerait sinon le thread UI ~1 s par essai. Presse-papiers libre : aucune attente, contenu intact.</summary>
+    public static bool WaitUntilFree(int maxMs = MaxWaitMs) => WaitUntil(ProbeFree, maxMs);
+
+    private static bool ProbeFree() => OpenClipboard(IntPtr.Zero) && CloseClipboard();
+
+    /// <summary>Teste `isFree` toutes les ~15 ms jusqu'à `maxMs` ; toujours au moins un essai. Testable.</summary>
+    public static bool WaitUntil(Func<bool> isFree, int maxMs)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (!isFree())
+        {
+            if (sw.ElapsedMilliseconds >= maxMs) return false;
+            System.Threading.Thread.Sleep(15);
+        }
+        return true;
     }
 
     // Formats à handle GDI (non transportables tels quels — Windows les resynthétise depuis le DIB) et
@@ -101,7 +129,9 @@ public sealed class ClipboardSnapshot
     }
 
     /// <summary>Capture l'état courant du presse-papiers (tous les formats utiles), avec reprises si le
-    /// presse-papiers est momentanément verrouillé. Ne lève jamais.</summary>
+    /// presse-papiers est momentanément verrouillé. Ne lève jamais. L'appelant vérifie d'abord
+    /// <see cref="WaitUntilFree"/> : un instantané pris sur un presse-papiers verrouillé serait vide, et sa
+    /// restauration effacerait le contenu de l'utilisateur.</summary>
     public static ClipboardSnapshot Capture()
     {
         try
@@ -183,9 +213,11 @@ public sealed class ClipboardSnapshot
     /// reprises : perdre le presse-papiers ORIGINAL de l'utilisateur sur un verrou transitoire serait
     /// définitif. Ne lève jamais. Le contenu restauré est TOUJOURS marqué hors historique : le presse-papiers
     /// d'origine peut contenir un mot de passe copié depuis un coffre, qui l'avait exclu de l'historique Win+V
-    /// et du presse-papiers infonuagique — le restaurer sans marquage l'y ferait entrer.</summary>
-    public void Restore()
+    /// et du presse-papiers infonuagique — le restaurer sans marquage l'y ferait entrer.
+    /// Retourne <c>false</c> si le presse-papiers est verrouillé : rien n'a été tenté, à refaire plus tard.</summary>
+    public bool Restore()
     {
+        if (!WaitUntilFree(0)) return false; // aucune attente ici : l'appelant réessaie par minuteur
         try
         {
             WithRetry(() =>
@@ -210,6 +242,7 @@ public sealed class ClipboardSnapshot
                 try { WithRetry(() => WriteTextExcluded(t)); }
                 catch { try { WithRetry(() => Clipboard.SetText(t)); } catch { } }
         }
+        return true;
     }
 
     /// <summary>Nouveau DataObject à chaque appel : les flux sont recréés (une reprise relit depuis le début).</summary>
@@ -240,8 +273,18 @@ public sealed class ClipboardSnapshot
     /// tentatives échouent (presse-papiers verrouillé), comme <see cref="Clipboard.SetText"/>.</summary>
     public static void SetTextExcludedFromHistory(string text)
     {
+        ThrowIfLocked();
         try { WithRetry(() => WriteTextExcluded(text)); }
-        catch { WithRetry(() => Clipboard.SetText(text)); }
+        catch
+        {
+            ThrowIfLocked(); // verrouillé entre-temps : le second essai échouerait aussi, après une longue attente
+            WithRetry(() => Clipboard.SetText(text));
+        }
+    }
+
+    private static void ThrowIfLocked()
+    {
+        if (!WaitUntilFree()) throw new InvalidOperationException("Presse-papiers verrouillé par un autre programme.");
     }
 
     /// <summary>Écrit `text` avec les marqueurs d'exclusion, SANS reprise : les appelants apportent la leur

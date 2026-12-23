@@ -315,7 +315,7 @@ public partial class SettingsWindow
         if (string.IsNullOrEmpty(t)) { ShowCopyFeedback("Aucune dictée"); return; }
         try
         {
-            System.Windows.Clipboard.SetText(t);
+            System.Windows.Clipboard.SetText(InsertionService.ToWindowsLineEnds(t));
             ShowCopyFeedback("Copié ✓");
         }
         catch { ShowCopyFeedback("Échec de la copie"); } // presse-papiers verrouillé : pas de crash

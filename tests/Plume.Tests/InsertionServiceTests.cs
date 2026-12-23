@@ -28,4 +28,12 @@ public class InsertionServiceTests
     [InlineData(PasteResult.TargetElevated, "administrateur")]
     public void FailureReason_DitLaVraieRaison(PasteResult result, string attendu)
         => Assert.Contains(attendu, InsertionService.FailureReason(result));
+
+    [Theory]
+    [InlineData("a\nb", "a\r\nb")]
+    [InlineData("a\r\nb\nc", "a\r\nb\r\nc")]
+    [InlineData("a\n\nb\n", "a\r\n\r\nb\r\n")]
+    [InlineData("une ligne", "une ligne")]
+    public void ToWindowsLineEnds_ConvertitSansDoubler(string texte, string attendu)
+        => Assert.Equal(attendu, InsertionService.ToWindowsLineEnds(texte));
 }
