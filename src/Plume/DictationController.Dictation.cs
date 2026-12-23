@@ -27,7 +27,11 @@ public partial class DictationController
             }
             _activeStyle = null;
             _state = State.Idle;
-            ReportError(_micLost ? "Micro déconnecté : rien n'a été capté." : NothingHeard);
+            // Silence sur une vraie durée = micro coupé ou mauvais périphérique : le dire. Un appui bref ou
+            // accidentel (moins d'une seconde) reste muet.
+            if (_micLost) ReportError("Micro déconnecté : rien n'a été capté.");
+            else if (_audio.LastStopWasLongSilence) ReportError(NothingHeard);
+            else SetVisual(DictationVisual.Idle);
             return;
         }
         if (_micLost) _tray.ShowBalloon("Plume", "Micro déconnecté : Plume transcrit ce qui a été capté.");

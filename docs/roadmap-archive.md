@@ -4,13 +4,21 @@
 
 ---
 
-## 5.4.20 — Texte sûr, réglages fiables, affichage juste ✅ (livrée le 2026-12-23)
+## 5.4.21 — Texte sûr, réglages fiables, affichage juste ✅ (livrée le 2026-12-23)
 Demande : corrections de l'audit du 2026-12-22 (49 erreurs), en 5 lots livrés ensemble.
 - **Texte (lot A)** : réponse coupée par le modèle ou raisonnement non fermé jamais insérés (`CleanupService`, `AgentChatService`) ; collage seulement si la fenêtre cible est au premier plan (`InsertionService`) ; bonne cible pour une dictée lancée depuis l'icône (`AppWindowFinder`) ; « Coller la réponse » colle la réponse affichée ; réponse de suivi conservée si la fenêtre est fermée ; saut de ligne final de la sélection conservé.
 - **Réglages (lot B)** : modèle, clé collée, micro et créativité enregistrés tout de suite ; fichier de réglages occupé, clé indéchiffrable ou historique illisible jamais écrasés en silence ; échec d'enregistrement affiché.
 - **Dictée et icône (lot C)** : micro coupé en cours d'écoute → ce qui est enregistré est traité ; dictée muette expliquée ; icône recréée après un redémarrage de l'Explorateur ; « à la ligne » répété ou ponctué ; presse-papiers verrouillé sans figer l'interface. Non fait : « Réessayer » après un échec de transcription (décision à prendre).
 - **Affichage (lot D)** : pastille juste à toute échelle et sur plusieurs écrans, sans prise de focus ; Réglages toujours visibles sur un petit écran ; contrastes, boutons désactivés, noms pour les lecteurs d'écran ; multiplications et blocs de code intacts dans les réponses.
 - **Mise à jour et outils (lot E)** : `UpdateService.DownloadAsync` borné à 2 minutes au total, archive incomplète supprimée ; `DiagLogService` : verrou commun à toutes les instances ; `ModelUpdateService` : nombre géant ignoré dans un identifiant ; « Vérifier les modèles » étendu à l'assistant vocal et aux styles (`AssistantAndStyleUses`, modèles du catalogue seulement) ; `publish-release.ps1` relit l'état chez GitHub avant toute suppression ; `LivraisonTests` contrôle la cohérence de la version (À propos, roadmap, archive) et du dépôt ; README, recette et doc de confidentialité corrigés.
+- **Fusion avec la 5.4.20** (poussée le 2026-11-12, jamais publiée en Release), partie de la même 5.4.19 : une seule version des corrections communes (`SecondPressStops`, réponse affichée collée) ; un appui de moins d'une seconde sans aucun son reste muet, au-delà « Rien entendu ».
+
+## 5.4.20 — Petits défauts de comportement ✅ (livrée le 2026-11-12)
+Demande : corrections de l'audit du 2026-11-12 (lecture du code, 4 défauts).
+- `DictationController.SecondPressStops` (pur, testé) : en mode maintien, une écoute lancée sans touche (menu de l'icône, double-clic ou menu de la pastille : `_listeningVk == 0`) s'arrête au 2e appui (raccourci ou menu) ; jusque-là seuls la pastille, Échap (texte perdu) ou la durée max l'arrêtaient. Appliqué à `ToggleDictation` et à `Activate` (assistant).
+- Fenêtre de réponse : `AnswerWindow.InsertRequested` porte la réponse affichée ; `InsertLastAnswer` ne lit plus `LastText`, qu'une dictée faite entre-temps remplaçait (le bouton « Insérer » collait alors la dictée).
+- `AudioCaptureService.IsLongSilence` (pur, testé) + `LastStopWasLongSilence` : un enregistrement d'au moins 1 s entièrement silencieux (micro coupé) lève « Aucun son capté… » (pastille rouge + bulle) au lieu de finir sans rien dire ; un appui bref reste muet.
+- `StartVoiceStyleAsync` : sort sans rien faire si un micro est encore en cours d'ouverture (Échap pendant l'ouverture lente d'un micro Bluetooth, puis style avec voix) ; le spinner restait sinon affiché et la sélection était capturée pour rien.
 
 ## 5.4.19 — Plus léger ✅ (livrée le 2026-10-17)
 Demande : corrections de l'audit du 2026-10-16, lot 4.

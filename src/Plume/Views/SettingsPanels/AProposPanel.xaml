@@ -31,8 +31,12 @@
         <Border Style="{StaticResource GroupBorder}" Padding="14,10">
             <StackPanel>
                 <TextBlock Foreground="{DynamicResource SecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7">
-                    <Run Text="5.4.20" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>
+                    <Run Text="5.4.21" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>
                     <Run Text="  Texte plus sûr : une réponse coupée par le modèle ne remplace plus ta sélection, et le texte n'est collé que si la bonne fenêtre est devant (sinon Plume te prévient). Micro coupé : ce qui était déjà enregistré est traité ; dictée muette : un message l'explique. Réglages enregistrés tout de suite (modèle, clé collée, micro). L'icône revient après un redémarrage de l'Explorateur. Pastille correcte quelle que soit l'échelle de l'écran, textes plus lisibles, noms pour les lecteurs d'écran. « Vérifier les modèles » contrôle aussi l'assistant et les styles. Une mise à jour figée s'arrête avec un message."/>
+                </TextBlock>
+                <TextBlock Foreground="{DynamicResource SecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7">
+                    <Run Text="5.4.20" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>
+                    <Run Text="  Micro coupé : si rien n'a été capté, Plume le dit au lieu de s'arrêter en silence. En mode maintien, une dictée ou une question lancée depuis un menu (icône, pastille) s'arrête maintenant avec le raccourci ou le menu. Le bouton « Insérer » de la fenêtre de réponse colle toujours la réponse affichée, même si tu as dicté autre chose entre-temps."/>
                 </TextBlock>
                 <TextBlock Foreground="{DynamicResource SecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7">
                     <Run Text="5.4.19" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>

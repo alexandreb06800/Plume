@@ -36,8 +36,9 @@ public partial class DictationController
                 StartListening(mode, vk, style);
                 if (_state == State.Listening) StartReleasePolling();
             }
-            // Lancée depuis le menu de la pastille : aucune touche à relâcher, l'appui l'arrête (comme la dictée).
-            else if (_state == State.Listening && mode == _mode && PressStopsListening(hold: true, _listeningVk))
+            // Écoute lancée sans touche (menu de la pastille) : aucun relâchement à surveiller, le nouvel
+            // appui arrête — même règle que la dictée (SecondPressStops).
+            else if (_state == State.Listening && mode == _mode && SecondPressStops(true, _listeningVk))
                 StopAndProcess();
         }
         else
