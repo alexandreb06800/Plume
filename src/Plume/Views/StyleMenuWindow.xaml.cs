@@ -28,7 +28,7 @@ public partial class StyleMenuWindow : Window
     // de fermeture »). Toutes les fermetures passent par CloseOnce() (idempotent).
     private bool _closing;
 
-    private void CloseOnce()
+    public void CloseOnce()
     {
         if (_closing) return;
         _closing = true;
@@ -39,9 +39,9 @@ public partial class StyleMenuWindow : Window
     {
         InitializeComponent();
 
-        AddItem("🎤  Assistant vocal", () => { CloseOnce(); AgentChosen?.Invoke(); });
+        AddItem("Assistant vocal", () => { CloseOnce(); AgentChosen?.Invoke(); }, VoiceGlyph);
         // Grisée tant qu'aucun texte n'a été produit (même règle que le menu tray).
-        AddItem("📋  Copier le dernier message", () => { CloseOnce(); CopyLastChosen?.Invoke(); })
+        AddItem("Copier le dernier message", () => { CloseOnce(); CopyLastChosen?.Invoke(); }, CopyGlyph)
             .IsEnabled = hasLastText;
         AddSeparator();
 
@@ -67,32 +67,33 @@ public partial class StyleMenuWindow : Window
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) CloseOnce(); };
     }
 
-    // Glyphe Segoe Fluent Icons/MDL2 (IconFont) préfixant les styles favoris dans le menu.
-    private const string FavoriteGlyph = "";
+    // Glyphes Segoe Fluent Icons/MDL2 (IconFont), dans une colonne de largeur fixe : tous les libellés sont alignés.
+    private const string FavoriteGlyph = "\uE734", VoiceGlyph = "\uE720", CopyGlyph = "\uE8C8";
 
     private void AddStyle(SelectionStyle s)
-    {
-        var label = s.Name + (s.WithVoice ? "  🎤" : "");
-        AddItem(label, () => { CloseOnce(); StyleChosen?.Invoke(s); }, s.IsFavorite ? FavoriteGlyph : null);
-    }
+        => AddItem(s.Name, () => { CloseOnce(); StyleChosen?.Invoke(s); }, s.IsFavorite ? FavoriteGlyph : null, s.WithVoice);
 
-    private Button AddItem(string text, Action onClick, string? icon = null)
+    private TextBlock MakeIcon(string glyph) => new()
     {
-        object content = text;
-        if (icon is not null)
+        Text = glyph,
+        FontFamily = (FontFamily)FindResource("IconFont"),
+        FontSize = 13,
+        Foreground = (Brush)FindResource("SecondaryBrush"),
+        VerticalAlignment = System.Windows.VerticalAlignment.Center
+    };
+
+    private Button AddItem(string text, Action onClick, string? icon = null, bool withVoice = false)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        var lead = MakeIcon(icon ?? "");
+        lead.Width = 24;
+        content.Children.Add(lead);
+        content.Children.Add(new TextBlock { Text = text, VerticalAlignment = System.Windows.VerticalAlignment.Center });
+        if (withVoice) // ce style écoute une instruction
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new TextBlock
-            {
-                Text = icon,
-                FontFamily = (FontFamily)FindResource("IconFont"),
-                FontSize = 12,
-                Foreground = (Brush)FindResource("SecondaryBrush"),
-                Margin = new Thickness(0, 0, 8, 0),
-                VerticalAlignment = System.Windows.VerticalAlignment.Center
-            });
-            row.Children.Add(new TextBlock { Text = text, VerticalAlignment = System.Windows.VerticalAlignment.Center });
-            content = row;
+            var mic = MakeIcon(VoiceGlyph);
+            mic.Margin = new Thickness(8, 0, 0, 0);
+            content.Children.Add(mic);
         }
 
         var btn = new Button
@@ -100,7 +101,7 @@ public partial class StyleMenuWindow : Window
             Content = content,
             Style = (Style)FindResource("MenuItem") // survol lisible (voir StyleMenuWindow.xaml)
         };
-        System.Windows.Automation.AutomationProperties.SetName(btn, text); // contenu composé (étoile + texte) : sans nom sinon
+        System.Windows.Automation.AutomationProperties.SetName(btn, withVoice ? text + " (avec voix)" : text); // contenu composé (icône + texte) : sans nom sinon
         btn.Click += (_, _) => onClick();
         ItemsHost.Children.Add(btn);
         return btn;

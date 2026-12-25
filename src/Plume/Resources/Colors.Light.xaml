@@ -9,6 +9,9 @@
     <Color x:Key="SecondaryColor">#FF5C5C61</Color>
     <Color x:Key="TertiaryColor">#FF6A6A6F</Color>
     <Color x:Key="HairlineColor">#17000000</Color>
+    <!-- Contour des champs de saisie, et piste d'un interrupteur activé : 3:1 au moins. -->
+    <Color x:Key="FieldBorderColor">#FF8E8E93</Color>
+    <Color x:Key="SwitchOnColor">#FF2A9D48</Color>
     <Color x:Key="HoverColor">#11000000</Color>
     <Color x:Key="VioletColor">#FF7654FC</Color>
     <Color x:Key="VioletHoverColor">#FF6B4DEB</Color>
@@ -42,6 +45,8 @@
     <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource SecondaryColor}"/>
     <SolidColorBrush x:Key="TertiaryBrush" Color="{StaticResource TertiaryColor}"/>
     <SolidColorBrush x:Key="HairlineBrush" Color="{StaticResource HairlineColor}"/>
+    <SolidColorBrush x:Key="FieldBorderBrush" Color="{StaticResource FieldBorderColor}"/>
+    <SolidColorBrush x:Key="SwitchOnBrush" Color="{StaticResource SwitchOnColor}"/>
     <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource HoverColor}"/>
     <SolidColorBrush x:Key="VioletBrush" Color="{StaticResource VioletColor}"/>
     <SolidColorBrush x:Key="VioletHoverBrush" Color="{StaticResource VioletHoverColor}"/>

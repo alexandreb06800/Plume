@@ -238,6 +238,9 @@ public partial class App : Application
         win.Activate();
     }
 
+    /// <summary>Dictée, style ou question à l'assistant en cours : un redémarrage ferait perdre le texte.</summary>
+    public bool IsBusy => _controller?.IsBusy == true;
+
     /// <summary>Relance Plume après une mise à jour installée. Le verrou d'instance unique est rendu AVANT de
     /// lancer le nouvel exe, sinon celui-ci se croirait en double et quitterait aussitôt.</summary>
     public void RestartAfterUpdate()
@@ -360,6 +363,8 @@ public partial class App : Application
     private void OnBadgeClicked(BadgeWindow badge)
     {
         if (_listening) { _controller?.StopListening(); return; }
+        // Menu déjà ouvert : ce clic le ferme. Le rouvrir prendrait l'ancien menu pour fenêtre cible.
+        if (_styleMenu is not null) { _styleMenu.CloseOnce(); return; }
 
         _clickTimer?.Stop();
         _clickTimer ??= new System.Windows.Threading.DispatcherTimer();
@@ -371,6 +376,7 @@ public partial class App : Application
         _clickTimer.Start();
     }
 
+    private StyleMenuWindow? _styleMenu; // menu des styles ouvert (null sinon)
     private EventHandler? _clickTick; // référence gardée pour désabonner le handler du clic précédent
 
     /// <summary>Double-clic sur une pastille : démarre la dictée (bascule). La pastille étant
@@ -439,6 +445,8 @@ public partial class App : Application
         menu.AgentChosen += () => _controller.StartAgent();       // assistant vocal (la dictée reste sur Ctrl+Espace)
         menu.CopyLastChosen += () => _tray?.CopyLast();
         menu.StyleChosen += style => _controller.ApplyStyle(style, target);
+        menu.Closed += (_, _) => { if (_styleMenu == menu) _styleMenu = null; };
+        _styleMenu = menu;
         menu.Show();
     }
 

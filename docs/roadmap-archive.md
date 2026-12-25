@@ -4,6 +4,13 @@
 
 ---
 
+## 5.4.22 — Écrans plus lisibles, clé et sélection protégées ✅ (livrée le 2026-12-25)
+Demande : revue du 2026-12-25 (erreurs, rapidité, design).
+- **Erreurs** : « Annuler » la saisie d'une clé API n'enregistre plus la saisie (boutons non focalisables) ; `SelectionService` : presse-papiers vide ou illisible = attendre encore, jamais « aucune sélection » ; pastille recliquée, menu ouvert : le menu se ferme (il devenait la fenêtre cible) ; mise à jour : redémarrage après la fin de la dictée (`DictationController.IsBusy`) ; `AudioCaptureService` : micro créé sans contexte d'interface, plus de gel d'environ 1 s dans la prise en main ; flèche des listes de modèles ; id de modèle tapé à la main enregistré en changeant d'application.
+- **Rapidité** : `ReplacementService` sans `RegexOptions.Compiled` (environ −45 ms sur la première dictée). Journal de diagnostic : étape « Micro ouvert ». ReadyToRun mesuré de nouveau : aucun gain fiable, toujours écarté.
+- **Affichage** : champs et boutons de même hauteur (raccourcis plus coupés), anneau de focus clavier, tokens `FieldBorderColor` et `SwitchOnColor`, curseur, étoile et ascenseur dessinés, icônes des styles rétablies, « Supprimer » à l'écart, « Diagnostic » en dernier, message de l'assistant sur sa propre ligne, menu aligné.
+- **Styles** : confirmation avant suppression, « Non » par défaut.
+
 ## 5.4.21 — Texte sûr, réglages fiables, affichage juste ✅ (livrée le 2026-12-23)
 Demande : corrections de l'audit du 2026-12-22 (49 erreurs), en 5 lots livrés ensemble.
 - **Texte (lot A)** : réponse coupée par le modèle ou raisonnement non fermé jamais insérés (`CleanupService`, `AgentChatService`) ; collage seulement si la fenêtre cible est au premier plan (`InsertionService`) ; bonne cible pour une dictée lancée depuis l'icône (`AppWindowFinder`) ; « Coller la réponse » colle la réponse affichée ; réponse de suivi conservée si la fenêtre est fermée ; saut de ligne final de la sélection conservé.

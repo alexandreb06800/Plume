@@ -16,10 +16,11 @@ public partial class GeneralPanel : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Ouvre le menu déroulant si le clic n'est pas dans la zone de saisie éditable.</summary>
+    /// <summary>Ouvre le menu déroulant si le clic est sur la ligne, hors de la liste elle-même : la liste gère
+    /// déjà ses propres clics, et la rouvrir ici empêchait sa flèche de la refermer.</summary>
     private static void OpenComboOnRowClick(ComboBox combo, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is TextBox) return; // laisse éditer le texte
+        if (combo.IsMouseOver) return;
         combo.IsDropDownOpen = true;
     }
 

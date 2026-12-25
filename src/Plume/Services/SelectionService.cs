@@ -81,8 +81,10 @@ public class SelectionService
             await Task.Delay(PollMs); // non-bloquant : rend la main au message loop UI
             waited += PollMs;
             if (!ClipboardSnapshot.WaitUntilFree(0)) continue; // l'app est en train d'écrire : relire au tour suivant
-            try { after = Clipboard.ContainsText() ? Clipboard.GetText() : null; } catch { after = null; }
-            if (after != Sentinel) break; // l'app a écrit la sélection
+            try { after = Clipboard.ContainsText() ? Clipboard.GetText() : null; } catch { after = Sentinel; }
+            // Vide ou illisible = l'app n'a pas fini d'écrire (elle vide avant de remplir) : conclure « aucune
+            // sélection » ferait insérer le résultat d'un style vocal par-dessus le texte sélectionné.
+            if (!string.IsNullOrEmpty(after) && after != Sentinel) break; // l'app a écrit la sélection
         }
 
         return new CapturedSelection

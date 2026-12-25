@@ -53,6 +53,9 @@ public partial class DictationController : IDisposable
         }
     }
 
+    /// <summary>Écoute ou traitement en cours.</summary>
+    public bool IsBusy => _state != State.Idle;
+
     private CancellationTokenSource? _cts;
     private IntPtr _targetWindow; // fenêtre active au lancement de la dictée (cible du collage)
     private bool _targetAtEnd;    // dictée lancée depuis l'icône : cible lue au moment de coller, pas au lancement
@@ -346,6 +349,7 @@ public partial class DictationController : IDisposable
         {
             bool ok = _audio.TryStart(cfg.InputDevice, cfg.MaxListeningSeconds, out var err);
             LogTiming($"Micro ouvert : {_micStopwatch?.ElapsedMilliseconds} ms (ok={ok})");
+            _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Micro ouvert", $"{_micStopwatch?.ElapsedMilliseconds} ms");
             Application.Current.Dispatcher.Invoke(() => OnMicOpened(ok, err, session));
         });
     }

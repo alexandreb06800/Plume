@@ -159,6 +159,10 @@ public partial class SettingsWindow
     private void DeleteStyle()
     {
         if (_editingStyle is null || IsProtected(_editingStyle)) return;
+        // Suppression définitive (un style intégré ne revient pas non plus) : « Non » par défaut, Entrée ou Échap ne supprime rien.
+        var answer = MessageBox.Show(this, $"Supprimer le style « {_editingStyle.Name} » ?\nSes instructions seront perdues.",
+            "Plume", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
         var r = _styles.FirstOrDefault(x => x.Style.Id == _editingStyle.Id);
         if (r is not null) _styles.Remove(r);
         _editingStyle = null;
@@ -230,7 +234,7 @@ public partial class SettingsWindow
         public string Name => Style.Name;
         public string FavGlyph => Style.IsFavorite ? "★" : "☆";
         /// <summary>Pastille d'icône de la ligne : plume (écrit) ou micro (avec voix).</summary>
-        public string IconGlyph => Style.WithVoice ? "" : "";
+        public string IconGlyph => Style.WithVoice ? "\uE720" : "\uE70F";
         public bool IsFavorite { get => Style.IsFavorite; set { Style.IsFavorite = value; Raise(nameof(FavGlyph)); } }
         public bool ShowInMenu { get => Style.ShowInMenu; set => Style.ShowInMenu = value; }
         public string Sub

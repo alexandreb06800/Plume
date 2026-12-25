@@ -49,7 +49,7 @@
 
         <!-- Remplacements : formulaire en carte + lignes-cartes (cohérent avec l'onglet Styles) -->
         <TextBlock Text="Remplacements" Style="{StaticResource GroupLabel}"/>
-        <TextBlock Text="Dicte le raccourci, Plume insère le texte complet — ex. emevem → exemple.fr"
+        <TextBlock Text="Dicte le raccourci, Plume insère le texte complet (ex. : emevem → exemple.fr)"
                    Style="{StaticResource RowSubtitle}" Margin="2,-5,0,8"/>
         <Border Style="{StaticResource GroupBorder}" Margin="0,0,0,8">
             <Grid Margin="12,10">
@@ -87,6 +87,7 @@
                 <Style TargetType="ListBoxItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="Margin" Value="0,0,0,6"/>
+                    <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingInset}"/>
                     <Setter Property="AutomationProperties.Name" Value="{Binding From}"/>
                     <Setter Property="Template">
                         <Setter.Value>
@@ -108,20 +109,16 @@
                                         <TextBlock Grid.Column="2" Text="{Binding ToPreview}" FontSize="12.5"
                                                    Foreground="{DynamicResource SecondaryBrush}" VerticalAlignment="Center"
                                                    TextTrimming="CharacterEllipsis"/>
-                                        <Button x:Name="RemoveBtn" Grid.Column="3" Content="&#xE711;" Tag="{Binding}"
+                                        <Button Grid.Column="3" Content="&#xE711;" Tag="{Binding}"
                                                 Click="ReplRowRemove_Click"
                                                 AutomationProperties.Name="{Binding From, StringFormat='Supprimer la règle {0}'}" Style="{StaticResource ChipRemoveButton}"
-                                                ToolTip="Supprimer cette règle" Visibility="Collapsed"/>
+                                                ToolTip="Supprimer cette règle"/>
                                     </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="RemoveBtn" Property="Visibility" Value="Visible"/>
-                                    </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
                                         <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource VioletBrush}"/>
                                         <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ProfileSelectedBgBrush}"/>
-                                        <Setter TargetName="RemoveBtn" Property="Visibility" Value="Visible"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>

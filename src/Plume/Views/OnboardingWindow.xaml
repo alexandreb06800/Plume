@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Bienvenue dans Plume"
-        Width="540" Height="620" ResizeMode="NoResize"
+        Width="540" Height="540" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}"
         FontFamily="{StaticResource UiFont}">
@@ -15,8 +15,7 @@
 
         <!-- En-tête -->
         <StackPanel Grid.Row="0">
-            <TextBlock Text="Bienvenue dans Plume" FontFamily="{StaticResource DisplayFont}"
-                       FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"/>
+            <TextBlock Text="Bienvenue dans Plume" Style="{StaticResource PageTitle}" Margin="0"/>
             <TextBlock x:Name="StepLabel" FontSize="13" Foreground="{DynamicResource SecondaryBrush}" Margin="0,4,0,0"/>
         </StackPanel>
 
@@ -37,7 +36,7 @@
             <DockPanel Margin="0,16,0,0">
                 <Button x:Name="TestKeyButton" DockPanel.Dock="Right" Content="Tester la clé"
                         Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"/>
-                <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Clé API Groq" FontSize="13" VerticalContentAlignment="Center" Padding="8,6"/>
+                <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Clé API Groq" VerticalContentAlignment="Center"/>
             </DockPanel>
             <TextBlock x:Name="KeyStatus" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                        Foreground="{DynamicResource SecondaryBrush}"/>
@@ -70,7 +69,7 @@
                      VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
             <TextBlock x:Name="DictationSuccess" FontSize="13" Foreground="{DynamicResource GreenTextBrush}"
                        Margin="0,12,0,0" TextWrapping="Wrap" Visibility="Collapsed"
-                       Text="🎉  Bravo, Plume est prêt ! La dictée fonctionne partout : Word, Outlook, Teams, navigateur…"/>
+                       Text="Bravo, Plume est prêt ! La dictée fonctionne partout : Word, Outlook, Teams, navigateur…"/>
         </StackPanel>
 
         <!-- Pied : navigation -->

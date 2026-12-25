@@ -69,7 +69,10 @@ public partial class SettingsWindow
             ShowUpdateStatus("Installation…");
             await Task.Run(() => UpdateService.ApplyArchive(zip, installDir));
             try { File.Delete(zip); } catch { }
-            ((App)System.Windows.Application.Current).RestartAfterUpdate();
+            var app = (App)System.Windows.Application.Current;
+            if (app.IsBusy) ShowUpdateStatus("Installée. Plume redémarrera dès que ta dictée sera terminée.");
+            while (app.IsBusy) await Task.Delay(300);
+            app.RestartAfterUpdate();
         }
         catch (UpdateException ex) { ShowUpdateStatus(ex.Message); }
         catch (Exception) { ShowUpdateStatus("La mise à jour a échoué. Réessaie plus tard."); }

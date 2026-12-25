@@ -124,7 +124,10 @@ public partial class SettingsWindow
     {
         SaveApiKeyIfPresent();
         SaveGroqKeyIfPresent();
-        if (PanelGeneral.DictationPromptBox.Text != _config.DictationPrompt) Persist();
+        if (PanelGeneral.DictationPromptBox.Text != _config.DictationPrompt
+            || ResolveComboModel(PanelGeneral.SttCombo, ModelCatalog.Stt, _config.SttModel) != _config.SttModel
+            || ResolveComboModel(PanelGeneral.CleanupCombo, ModelCatalog.Cleanup, _config.CleanupModel) != _config.CleanupModel)
+            Persist();
     }
 
     /// <summary>Remplit le menu « Microphone » et sélectionne le micro enregistré, même débranché.</summary>

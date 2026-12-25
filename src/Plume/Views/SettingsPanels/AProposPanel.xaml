@@ -4,32 +4,29 @@
              MaxWidth="600" HorizontalAlignment="Left">
     <StackPanel>
         <TextBlock Text="À propos" Style="{StaticResource PageTitle}"/>
-        <StackPanel HorizontalAlignment="Center" Margin="0,2,0,16">
-            <TextBlock Text="Plume" FontFamily="{StaticResource DisplayFont}"
-                       FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource InkBrush}"
-                       HorizontalAlignment="Center"/>
-            <TextBlock x:Name="VersionText" Foreground="{DynamicResource SecondaryBrush}"
-                       FontSize="13" HorizontalAlignment="Center" Margin="0,2,0,0"/>
-            <TextBlock Text="Dictée vocale française. Légère, instantanée, dans la barre des tâches."
-                       Foreground="{DynamicResource TertiaryBrush}" FontSize="12" TextWrapping="Wrap"
-                       TextAlignment="Center" MaxWidth="260" Margin="0,8,0,0"/>
-        </StackPanel>
-
-        <Button x:Name="ReplayOnboardingButton" Content="Revoir la prise en main"
-                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center"
-                Margin="0,0,0,10"/>
+        <TextBlock x:Name="VersionText" Style="{StaticResource RowTitle}" Margin="2,-4,0,0"/>
+        <TextBlock Text="Dictée vocale française. Légère, instantanée, dans la barre des tâches."
+                   Style="{StaticResource RowSubtitle}" Margin="2,2,0,14"/>
 
         <!-- Mise à jour à la demande : aucun appel réseau sans clic. -->
-        <Button x:Name="UpdateButton" Content="Vérifier les mises à jour"
-                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Center"/>
+        <WrapPanel>
+            <Button x:Name="UpdateButton" Content="Vérifier les mises à jour"
+                    Style="{StaticResource SecondaryButton}" Margin="0,0,8,0"/>
+            <Button x:Name="ReplayOnboardingButton" Content="Revoir la prise en main"
+                    Style="{StaticResource SecondaryButton}"/>
+        </WrapPanel>
         <TextBlock x:Name="UpdateStatus" Foreground="{DynamicResource SecondaryBrush}" FontSize="12"
-                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" Margin="0,8,0,0"
+                   TextWrapping="Wrap" Margin="2,8,0,0"
                    Visibility="Collapsed"/>
-        <Border Height="16"/>
+        <Border Height="6"/>
 
         <TextBlock Text="Nouveautés" Style="{StaticResource GroupLabel}"/>
         <Border Style="{StaticResource GroupBorder}" Padding="14,10">
             <StackPanel>
+                <TextBlock Foreground="{DynamicResource SecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7">
+                    <Run Text="5.4.22" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>
+                    <Run Text="  Réglages, menu et fenêtres plus lisibles : raccourcis en entier, étoiles visibles en sombre, icônes rétablies, navigation au clavier repérable. Une confirmation avant de supprimer un style. « Annuler » la saisie d'une clé ne remplace plus la clé enregistrée. Un style avec voix ne peut plus recouvrir une sélection lue trop tôt. Recliquer sur la pastille ferme son menu. Une mise à jour attend la fin de ta dictée. Le test du micro ne se fige plus, et la première dictée est un peu plus rapide."/>
+                </TextBlock>
                 <TextBlock Foreground="{DynamicResource SecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,7">
                     <Run Text="5.4.21" Foreground="{DynamicResource VioletTextBrush}" FontWeight="SemiBold"/>
                     <Run Text="  Texte plus sûr : une réponse coupée par le modèle ne remplace plus ta sélection, et le texte n'est collé que si la bonne fenêtre est devant (sinon Plume te prévient). Micro coupé : ce qui était déjà enregistré est traité ; dictée muette : un message l'explique. Réglages enregistrés tout de suite (modèle, clé collée, micro). L'icône revient après un redémarrage de l'Explorateur. Pastille correcte quelle que soit l'échelle de l'écran, textes plus lisibles, noms pour les lecteurs d'écran. « Vérifier les modèles » contrôle aussi l'assistant et les styles. Une mise à jour figée s'arrête avec un message."/>

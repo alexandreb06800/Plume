@@ -80,11 +80,10 @@
                             <TextBlock Style="{StaticResource RowTitle}" Text="Raccourci de dictée"/>
                             <TextBlock Style="{StaticResource RowSubtitle}" Text="Appuie pour parler, le texte s'insère au curseur"/>
                         </StackPanel>
-                        <Button Grid.Column="2" x:Name="DictationHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de dictée : {0}'}" Content="Aucun" MinWidth="180" Height="30"
+                        <Button Grid.Column="2" x:Name="DictationHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de dictée : {0}'}" Content="Aucun" MinWidth="180"
                                 HorizontalContentAlignment="Left" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}"/>
                     </Grid>
-                    <TextBlock x:Name="DictationHotkeyError" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
-                               FontSize="11" Margin="54,4,0,0"/>
+                    <TextBlock x:Name="DictationHotkeyError" Style="{StaticResource InlineError}" Margin="42,4,0,0"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -100,10 +99,10 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource RowTitle}" Text="Déclenchement"/>
-                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Appui simple pour démarrer/arrêter, ou maintien enfoncé"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Un appui pour démarrer, un autre pour arrêter ; ou maintenir les touches"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" x:Name="ModeBox" AutomationProperties.Name="Déclenchement" MinWidth="200" VerticalAlignment="Center">
-                        <ComboBoxItem Content="Appui simple (démarrer/arrêter)"/>
+                        <ComboBoxItem Content="Appui simple"/>
                         <ComboBoxItem Content="Maintien enfoncé"/>
                     </ComboBox>
                 </Grid>
@@ -168,7 +167,7 @@
                         <TextBlock Grid.Column="2" x:Name="DictationTempValue" Text="0,2" FontSize="12"
                                    VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}"/>
                     </Grid>
-                    <Slider x:Name="DictationTempSlider" AutomationProperties.Name="Créativité du nettoyage" Minimum="0" Maximum="1" Value="0.2" Margin="54,6,12,0"
+                    <Slider x:Name="DictationTempSlider" AutomationProperties.Name="Créativité du nettoyage" Minimum="0" Maximum="1" Value="0.2" Margin="42,6,0,0"
                             TickFrequency="0.1" IsSnapToTickEnabled="True" SmallChange="0.1" LargeChange="0.2"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
@@ -190,9 +189,9 @@
                     </Grid>
                     <TextBox x:Name="DictationPromptBox" AutomationProperties.Name="Instructions de nettoyage" Style="{StaticResource FieldTextBox}"
                              AcceptsReturn="True" TextWrapping="Wrap" Height="140"
-                             VerticalScrollBarVisibility="Auto" Margin="54,8,12,0"/>
-                    <Button x:Name="DictationResetButton" Content="Réinitialiser au défaut"
-                            HorizontalAlignment="Left" Margin="54,6,0,0" Style="{StaticResource SecondaryButton}"/>
+                             VerticalScrollBarVisibility="Auto" Margin="42,8,0,0"/>
+                    <Button x:Name="DictationResetButton" Content="Rétablir le texte d'origine"
+                            HorizontalAlignment="Left" Margin="42,6,0,0" Style="{StaticResource SecondaryButton}"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -207,8 +206,8 @@
                         <TextBlock Style="{StaticResource RowIcon}" Text="&#xE8C8;"/>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Copier le dernier texte"/>
-                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Récupère la dernière dictée sans la refaire"/>
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Dernière dictée"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Récupère le texte sans le redicter"/>
                     </StackPanel>
                     <Button Grid.Column="2" x:Name="CopyLastButton" HorizontalContentAlignment="Left" MinWidth="180"
                             VerticalAlignment="Center" Content="Copier le dernier texte" Style="{StaticResource SecondaryButton}"/>
@@ -253,7 +252,7 @@
                         <TextBlock Style="{StaticResource RowTitle}" Text="Son de début"/>
                         <TextBlock Style="{StaticResource RowSubtitle}" Text="Joué quand le micro devient prêt"/>
                     </StackPanel>
-                    <ComboBox Grid.Column="2" x:Name="StartTickBox" AutomationProperties.Name="Son de début" MinWidth="150" VerticalAlignment="Center"/>
+                    <ComboBox Grid.Column="2" x:Name="StartTickBox" IsEnabled="{Binding IsChecked, ElementName=TickSoundsBox}" AutomationProperties.Name="Son de début" MinWidth="150" VerticalAlignment="Center"/>
                 </Grid>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -271,48 +270,7 @@
                         <TextBlock Style="{StaticResource RowTitle}" Text="Son de fin"/>
                         <TextBlock Style="{StaticResource RowSubtitle}" Text="Joué quand une dictée est insérée"/>
                     </StackPanel>
-                    <ComboBox Grid.Column="2" x:Name="EndTickBox" AutomationProperties.Name="Son de fin" MinWidth="150" VerticalAlignment="Center"/>
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- ===== Diagnostic (V8-H2) ===== -->
-        <TextBlock Text="Diagnostic" Style="{StaticResource GroupLabel}"/>
-        <Border Style="{StaticResource GroupBorder}">
-            <StackPanel>
-                <Grid Margin="12,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource IconBox}"
-                            ToolTip="À activer seulement pour diagnostiquer un problème : trace les durées et erreurs de tes dictées, jamais le texte dicté ni tes clés API.">
-                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE9CE;"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Journal de diagnostic"/>
-                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Trace les étapes de chaque dictée pour aider au support (jamais le texte dicté ni les clés)"/>
-                    </StackPanel>
-                    <CheckBox Grid.Column="2" x:Name="DiagLogBox" AutomationProperties.Name="Journal de diagnostic" VerticalAlignment="Center"
-                              Style="{StaticResource ToggleSwitch}"/>
-                </Grid>
-                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
-                <Grid Margin="12,10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource IconBox}">
-                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE8A7;"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource RowTitle}" Text="Ouvrir le journal"/>
-                        <TextBlock Style="{StaticResource RowSubtitle}" Text="%LOCALAPPDATA%\Plume\diag.log"/>
-                    </StackPanel>
-                    <Button Grid.Column="2" x:Name="OpenDiagLogButton" HorizontalContentAlignment="Left" MinWidth="150"
-                            VerticalAlignment="Center" Content="Ouvrir le journal" Style="{StaticResource SecondaryButton}"/>
+                    <ComboBox Grid.Column="2" x:Name="EndTickBox" IsEnabled="{Binding IsChecked, ElementName=TickSoundsBox}" AutomationProperties.Name="Son de fin" MinWidth="150" VerticalAlignment="Center"/>
                 </Grid>
             </StackPanel>
         </Border>
@@ -356,14 +314,13 @@
                             <TextBlock Style="{StaticResource RowSubtitle}" Text="Combinaison de touches pour lancer l'assistant"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="AgentHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de l’assistant vocal : {0}'}" Content="Aucun" MinWidth="150" Height="30"
+                            <Button x:Name="AgentHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de l’assistant vocal : {0}'}" Content="Aucun" MinWidth="150"
                                     HorizontalContentAlignment="Left" Style="{StaticResource SecondaryButton}"/>
                             <Button x:Name="AgentHotkeyClearButton" AutomationProperties.Name="Effacer le raccourci de l'assistant vocal" Content="Effacer" Margin="8,0,0,0"
                                     Style="{StaticResource SecondaryButton}"/>
                         </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="AgentHotkeyError" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
-                               FontSize="11" Margin="54,4,0,0"/>
+                    <TextBlock x:Name="AgentHotkeyError" Style="{StaticResource InlineError}" Margin="42,4,0,0"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -404,7 +361,7 @@
                         <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Clé Groq"/>
                             <TextBlock Style="{StaticResource RowSubtitle}">
-                                <Run Text="Transcription rapide (recommandé) — gratuite :"/>
+                                <Run Text="Transcription rapide et gratuite (recommandé) :"/>
                                 <Hyperlink Click="OpenGroqKeysLink" Foreground="{DynamicResource VioletTextBrush}">console.groq.com/keys</Hyperlink>
                             </TextBlock>
                         </StackPanel>
@@ -424,7 +381,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <PasswordBox Grid.Column="0" x:Name="GroqKeyBox" AutomationProperties.Name="Clé Groq" VerticalContentAlignment="Center" MinHeight="28"/>
-                            <Button Grid.Column="1" x:Name="GroqKeyCancelButton" Content="Annuler" Margin="8,0,0,0"
+                            <Button Grid.Column="1" x:Name="GroqKeyCancelButton" Content="Annuler" Focusable="False" Margin="8,0,0,0"
                                     Visibility="Collapsed" Style="{StaticResource SecondaryButton}"/>
                         </Grid>
                     </Grid>
@@ -445,7 +402,7 @@
                         <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Clé OpenRouter"/>
                             <TextBlock Style="{StaticResource RowSubtitle}">
-                                <Run Text="Nettoyage du texte, et transcription en repli — créer une clé :"/>
+                                <Run Text="Nettoyage du texte, et transcription si tu n'as pas de clé Groq :"/>
                                 <Hyperlink Click="OpenOpenRouterKeysLink" Foreground="{DynamicResource VioletTextBrush}">openrouter.ai/keys</Hyperlink>
                             </TextBlock>
                         </StackPanel>
@@ -463,13 +420,10 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <PasswordBox Grid.Column="0" x:Name="ApiKeyBox" AutomationProperties.Name="Clé OpenRouter" VerticalContentAlignment="Center" MinHeight="28"/>
-                            <Button Grid.Column="1" x:Name="ApiKeyCancelButton" Content="Annuler" Margin="8,0,0,0"
+                            <Button Grid.Column="1" x:Name="ApiKeyCancelButton" Content="Annuler" Focusable="False" Margin="8,0,0,0"
                                     Visibility="Collapsed" Style="{StaticResource SecondaryButton}"/>
                         </Grid>
                     </Grid>
-                    <TextBlock Text="Transcription rapide et gratuite via Groq (console.groq.com). Sans clé Groq, la transcription passe par OpenRouter."
-                               Foreground="{DynamicResource TertiaryBrush}" FontSize="11" TextWrapping="Wrap"
-                               Margin="54,6,12,0"/>
                 </StackPanel>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
@@ -514,8 +468,8 @@
                               ItemContainerStyle="{StaticResource ModelComboItem}"/>
                 </Grid>
                 <!-- Clé manquante pour le modèle choisi : demandée ici, au moment du choix. -->
-                <TextBlock x:Name="CleanupKeyHint" Visibility="Collapsed" FontSize="11" TextWrapping="Wrap"
-                           Foreground="{DynamicResource ErrorBrush}" Margin="66,-4,12,10"/>
+                <TextBlock x:Name="CleanupKeyHint" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ErrorBrush}" Margin="54,-4,12,10"/>
                 <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
 
                 <!-- Vérifier les modèles -->
@@ -534,13 +488,13 @@
                             <TextBlock Style="{StaticResource RowSubtitle}" Text="Modèle retiré ou plus récent chez Groq : dictée, assistant et styles"/>
                         </StackPanel>
                         <Button Grid.Column="2" x:Name="CheckUpdatesButton" AutomationProperties.Name="Vérifier les modèles" Style="{StaticResource SecondaryButton}"
-                                Height="30" Padding="14,0" VerticalAlignment="Center"
+                                VerticalAlignment="Center"
                                 Content="Vérifier"/>
                     </Grid>
-                    <TextBlock x:Name="UpdatesStatus" FontSize="12" Margin="54,8,0,0"
+                    <TextBlock x:Name="UpdatesStatus" FontSize="12" Margin="42,8,0,0"
                                Foreground="{DynamicResource SecondaryBrush}"
                                TextWrapping="Wrap" Visibility="Collapsed"/>
-                    <StackPanel x:Name="UpdatesPanel" Margin="54,2,0,0"/>
+                    <StackPanel x:Name="UpdatesPanel" Margin="40,2,0,0"/>
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -604,7 +558,7 @@
                         <TextBlock Style="{StaticResource RowTitle}" Text="Écrans"/>
                         <TextBlock Style="{StaticResource RowSubtitle}" Text="Une pastille par écran, ou une seule sur l'écran principal"/>
                     </StackPanel>
-                    <ComboBox Grid.Column="2" x:Name="BadgeScreensBox" AutomationProperties.Name="Écrans de la pastille" MinWidth="220" VerticalAlignment="Center">
+                    <ComboBox Grid.Column="2" x:Name="BadgeScreensBox" IsEnabled="{Binding IsChecked, ElementName=ShowBadgeBox}" AutomationProperties.Name="Écrans de la pastille" MinWidth="220" VerticalAlignment="Center">
                         <ComboBoxItem Content="Sur tous les écrans"/>
                         <ComboBoxItem Content="Écran principal uniquement"/>
                     </ComboBox>
@@ -627,6 +581,47 @@
                     </StackPanel>
                     <CheckBox Grid.Column="2" x:Name="StartupBox" AutomationProperties.Name="Démarrer avec Windows" VerticalAlignment="Center"
                               Style="{StaticResource ToggleSwitch}"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Diagnostic (V8-H2) ===== -->
+        <TextBlock Text="Diagnostic" Style="{StaticResource GroupLabel}"/>
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}"
+                            ToolTip="À activer seulement pour diagnostiquer un problème : trace les durées et erreurs de tes dictées, jamais le texte dicté ni tes clés API.">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE9CE;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Journal de diagnostic"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Trace les étapes de chaque dictée pour aider au support (jamais le texte dicté ni les clés)"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" x:Name="DiagLogBox" AutomationProperties.Name="Journal de diagnostic" VerticalAlignment="Center"
+                              Style="{StaticResource ToggleSwitch}"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE8A7;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Fichier du journal"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="%LOCALAPPDATA%\Plume\diag.log"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" x:Name="OpenDiagLogButton" HorizontalContentAlignment="Left" MinWidth="150"
+                            VerticalAlignment="Center" Content="Ouvrir le journal" Style="{StaticResource SecondaryButton}"/>
                 </Grid>
             </StackPanel>
         </Border>

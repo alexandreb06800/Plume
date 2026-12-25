@@ -44,9 +44,11 @@ public static class ReplacementService
         @"\b(?<cmd>nouveau paragraphe|retour à la ligne|à la ligne|nouvelle ligne(?![ \t]+(?:d[eu]\b|d['’])))\b(?![ \t]*[,\.]?[ \t]*\d)";
 
     // Les commandes qui se suivent sont prises en un seul bloc : une par une, la première absorbait le « à » de la suivante.
+    // Pas de RegexOptions.Compiled : la compilation coûtait ~50 ms juste avant le collage de la première dictée, pour
+    // un gain de moins d'1 ms ensuite.
     private static readonly Regex LineBreakPattern = new(
         $@"\s*(?<avant>[,\.]?)\s*{LineBreakCommand}(?:\s*[,;\.]?\s*{LineBreakCommand})*[ \t]*[,;\.]?[ \t]*(?<suite>\p{{L}})?",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Transforme les commandes vocales de saut de ligne (« à la ligne », « nouveau paragraphe »…)

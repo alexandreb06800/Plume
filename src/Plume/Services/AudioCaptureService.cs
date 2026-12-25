@@ -44,12 +44,21 @@ public class AudioCaptureService : IDisposable
             _maxReached = false;
             _startedNotified = false;
             _buffer = new MemoryStream();
-            _waveIn = new WaveInEvent
+            // WaveInEvent retient le contexte du thread qui le crée et y renvoie RecordingStopped. Créé sur le
+            // thread UI (test micro de la prise en main), StopAndWait attendrait un signal que ce même thread
+            // doit traiter : ~1 s de gel. Sans contexte, le signal arrive toujours sur le thread audio.
+            var uiContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
             {
-                WaveFormat = new WaveFormat(SampleRate, Bits, Channels),
-                DeviceNumber = ResolveDevice(deviceName),
-                BufferMilliseconds = 40 // défaut NAudio 100 ms : buffers plus courts = 1er buffer (CaptureStarted) ~2x plus tôt
-            };
+                _waveIn = new WaveInEvent
+                {
+                    WaveFormat = new WaveFormat(SampleRate, Bits, Channels),
+                    DeviceNumber = ResolveDevice(deviceName),
+                    BufferMilliseconds = 40 // défaut NAudio 100 ms : buffers plus courts = 1er buffer (CaptureStarted) ~2x plus tôt
+                };
+            }
+            finally { SynchronizationContext.SetSynchronizationContext(uiContext); }
             var done = _threadDone = new ManualResetEventSlim(false);
             _threadStarted = new ManualResetEventSlim(false);
             _waveIn.DataAvailable += OnData;
