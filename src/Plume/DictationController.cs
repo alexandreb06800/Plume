@@ -24,17 +24,18 @@ public partial class DictationController : IDisposable
 
     private readonly ConfigService _configService;
     private readonly Func<AppConfig> _getConfig;
-    private readonly TrayIcon _tray;
+    private readonly Action<string, string> _notify; // bulle Windows : titre, message
     private readonly HotkeyService _hotkey;
 
-    private readonly AudioCaptureService _audio = new();
+    private readonly AudioCaptureService _audio;
     private readonly HttpClient _http;
     private readonly TranscriptionService _stt;
     private readonly CleanupService _cleanup;
-    private readonly InsertionService _insertion = new();
+    private readonly InsertionService _insertion;
     private readonly SelectionService _selection;
     private readonly AgentChatService _agent;
     private readonly DiagLogService _diagLog = new();
+    private readonly FailedDictation _failed = new(); // audio d'une dictée non transcrite (mémoire seule)
 
     private State _stateBacking = State.Idle;
 
@@ -55,6 +56,9 @@ public partial class DictationController : IDisposable
 
     /// <summary>Écoute ou traitement en cours.</summary>
     public bool IsBusy => _state != State.Idle;
+
+    /// <summary>Écoute en cours, tous modes confondus.</summary>
+    public bool IsListening => _state == State.Listening;
 
     private CancellationTokenSource? _cts;
     private IntPtr _targetWindow; // fenêtre active au lancement de la dictée (cible du collage)
@@ -82,6 +86,9 @@ public partial class DictationController : IDisposable
     /// <summary>Dernier texte inséré, conservé en mémoire seule (jamais persisté ni loggué).</summary>
     public string? LastText { get; private set; }
 
+    /// <summary>Vrai s'il y a une dictée à renvoyer et que rien n'est en cours : « Réessayer » n'est proposé qu'alors.</summary>
+    public bool CanRetryDictation => _state == State.Idle && _failed.Wav is not null;
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
@@ -93,8 +100,8 @@ public partial class DictationController : IDisposable
 
     private System.Windows.Threading.DispatcherTimer? _releaseTimer;
 
-    /// <summary>Permet à App d'ouvrir les réglages sur 401.</summary>
-    public event Action? OpenSettingsRequested;
+    /// <summary>Clé refusée (401) : App ouvre les Réglages sur sa ligne. Vrai = clé Groq, faux = clé OpenRouter.</summary>
+    public event Action<bool>? KeyRefused;
 
     /// <summary>Notifie l'entrée/sortie de l'état d'écoute (dictée ou style avec voix) : true = écoute en cours.
     /// Permet à la pastille de basculer en bouton Stop.</summary>
@@ -109,7 +116,23 @@ public partial class DictationController : IDisposable
     private void ReportError(string message)
     {
         SetVisual(DictationVisual.Error);
-        _tray.ShowBalloon("Plume", message);
+        _notify("Plume", message);
+    }
+
+    /// <summary>Durée d'ouverture du micro à partir de laquelle un appui sans effet visible est expliqué. En dessous,
+    /// l'ouverture est normale (1,6 s au plus lent mesuré) et un 2e appui rapide reste muet.</summary>
+    internal TimeSpan SlowMicDelay { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Appui refusé : un micro précédent (dictée annulée) n'a pas fini de s'ouvrir, voir StartListening.</summary>
+    private void ReportMicStillOpening()
+        => ReportError("Le micro n'a pas fini de s'ouvrir : appui ignoré. S'il ne répond plus (casque Bluetooth ?), rallume-le ou relance Plume.");
+
+    /// <summary>Appui pendant une écoute dont le micro tarde à s'ouvrir : dit pourquoi rien ne se passe. Bulle seule,
+    /// l'écoute est toujours en cours et la pastille garde son spinner.</summary>
+    private void ExplainSlowMic()
+    {
+        if (_micOpening && _micStopwatch?.Elapsed >= SlowMicDelay)
+            _notify("Plume", "Le micro ne répond pas encore : rien n'est enregistré. Appuie sur Échap pour annuler ; si c'est un casque Bluetooth, rallume-le, sinon relance Plume.");
     }
 
     private const string NothingHeard = "Rien entendu. Vérifie ton micro, puis réessaie.";
@@ -119,11 +142,19 @@ public partial class DictationController : IDisposable
 
     public DictationController(ConfigService configService, Func<AppConfig> getConfig,
                                TrayIcon tray, HotkeyService hotkey)
+        : this(configService, getConfig, tray.ShowBalloon, hotkey, new InsertionService(), null) { }
+
+    /// <summary>Constructeur testable : bulle, collage, réseau et micro fournis par l'appelant (null = les vrais).</summary>
+    internal DictationController(ConfigService configService, Func<AppConfig> getConfig, Action<string, string> notify,
+                                 HotkeyService hotkey, InsertionService insertion, HttpMessageHandler? network,
+                                 AudioCaptureService? audio = null)
     {
+        _audio = audio ?? new AudioCaptureService();
         _configService = configService;
         _getConfig = getConfig;
-        _tray = tray;
+        _notify = notify;
         _hotkey = hotkey;
+        _insertion = insertion;
 
         // Timeout global volontairement infini : chaque appel impose son propre délai (voir TranscriptionService.TimeoutFor/CleanupTimeout),
         // ce qui évite qu'une transcription lente n'épuise le budget du nettoyage et donne un message d'erreur précis.
@@ -131,7 +162,7 @@ public partial class DictationController : IDisposable
         // réutilise la connexion TLS au lieu de repayer ~500 ms de reconnexion (audit latence 2026-07-11).
         // Le serveur peut fermer avant : le warm-up de début d'écoute reste le filet. Décompression
         // automatique : réponses JSON plus légères sur le réseau.
-        var handler = new SocketsHttpHandler
+        var handler = network ?? new SocketsHttpHandler
         {
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(10),
             AutomaticDecompression = System.Net.DecompressionMethods.All
@@ -210,6 +241,7 @@ public partial class DictationController : IDisposable
                 // traiter comme « 2e appui » couperait l'écoute au bout de ~500 ms. On l'ignore donc en maintien,
                 // sauf si l'écoute a été lancée sans touche (menu) : voir SecondPressStops.
                 if (SecondPressStops(hold, _listeningVk) && _mode == Mode.Dictation) StopAndProcess();
+                else ExplainSlowMic();
                 break;
             case State.Working: break;
         }
@@ -276,13 +308,7 @@ public partial class DictationController : IDisposable
         if (_micOpening) _cancelMicOnOpen = true;
         else _audio.Stop();
         _hotkey.UnregisterEscape();
-        // En mode Commande vocale, le presse-papiers contient encore le texte sélectionné :
-        // restaurer le contenu d'origine avant de remettre l'état à Idle.
-        if (_mode == Mode.Command && _commandSelection is not null)
-        {
-            _selection.RestoreClipboard(_commandSelection);
-            _commandSelection = null;
-        }
+        _commandSelection = null;
         SetVisual(DictationVisual.Idle);
         _state = State.Idle;
         _activeStyle = null;
@@ -294,7 +320,7 @@ public partial class DictationController : IDisposable
         // Une ouverture précédente est encore en cours (ex. Échap pendant l'ouverture d'un micro Bluetooth
         // lent : Cancel() remet _state à Idle avant que TryStart n'ait fini). Démarrer une seconde capture
         // ici la ferait concurremment à la première, qui deviendrait orpheline (micro jamais refermé).
-        if (_micOpening) return;
+        if (_micOpening) { ReportMicStillOpening(); return; }
 
         var cfg = _getConfig();
         // Clé exigée selon le flux réel : le modèle du style (Command) ou de l'assistant prime sur le global.
@@ -314,6 +340,8 @@ public partial class DictationController : IDisposable
         // les dictées qui suivent une pause, le préchauffage au démarrage (WarmUpAsync, constructeur) ne
         // couvrant que la toute première dictée après le lancement de l'app.
         _ = WarmUpAsync();
+
+        if (mode == Mode.Dictation) _failed.Forget(); // nouvelle dictée : l'ancienne n'est plus à renvoyer
 
         _mode = mode;
         _activeStyle = style;
@@ -385,14 +413,7 @@ public partial class DictationController : IDisposable
         {
             _stopRequestedDuringOpen = false;
             _hotkey.UnregisterEscape();
-            // En mode Commande vocale, la sélection a déjà été capturée (presse-papiers modifié) avant l'ouverture
-            // du micro : la restaurer puisque l'écoute n'aura finalement pas lieu (cf. l'ancien contrôle
-            // synchrone dans StartVoiceStyleAsync, devenu inopérant car _state passe à Listening avant ce résultat).
-            if (_mode == Mode.Command && _commandSelection is not null)
-            {
-                _selection.RestoreClipboard(_commandSelection);
-                _commandSelection = null;
-            }
+            _commandSelection = null; // commande vocale : l'écoute n'aura pas lieu
             _state = State.Idle;
             _activeStyle = null;
             ReportError(err ?? "Micro indisponible.");
@@ -459,6 +480,7 @@ public partial class DictationController : IDisposable
 
     public void Dispose()
     {
+        _failed.Forget();
         _audio.Dispose();
         _http.Dispose();
     }

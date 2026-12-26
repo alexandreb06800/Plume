@@ -9,7 +9,7 @@ namespace Plume.Views;
 
 /// <summary>Assistant de prise en main (V8-B) : 3 étapes — coller la clé API Groq, tester le micro,
 /// réussir la première dictée. Affiché au démarrage seulement si AUCUNE clé n'est configurée, ou à la
-/// demande via À propos → « Revoir la prise en main ». Jamais instancié au démarrage normal
+/// demande via Réglages → Aide → « Revoir la prise en main ». Jamais instancié au démarrage normal
 /// (RÈGLE PRIMORDIALE : coût nul quand une clé existe).</summary>
 public partial class OnboardingWindow : Window
 {
@@ -72,7 +72,7 @@ public partial class OnboardingWindow : Window
         StepDictation.Visibility = step == 2 ? Visibility.Visible : Visibility.Collapsed;
         StepLabel.Text = step switch
         {
-            0 => "Étape 1 sur 3 — Ta clé API",
+            0 => "Étape 1 sur 3 — Ta clé Groq",
             1 => "Étape 2 sur 3 — Ton micro",
             _ => "Étape 3 sur 3 — Ta première dictée"
         };

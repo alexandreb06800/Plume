@@ -1,0 +1,73 @@
+<UserControl x:Class="Plume.Views.SettingsPanels.AssistantPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="Assistant vocal" Style="{StaticResource PageTitle}"/>
+
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <!-- Assistant vocal -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE720;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Assistant vocal"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Pose une question à la voix, la réponse s'affiche dans une fenêtre"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" x:Name="AgentEnabledBox" AutomationProperties.Name="Assistant vocal" VerticalAlignment="Center"
+                              Style="{StaticResource ToggleSwitch}"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Raccourci -->
+                <StackPanel Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE765;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Raccourci de l'assistant"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Combinaison de touches pour lancer l'assistant"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="AgentHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de l’assistant vocal : {0}'}" Content="Aucun" MinWidth="150"
+                                    HorizontalContentAlignment="Left" Style="{StaticResource SecondaryButton}"/>
+                            <Button x:Name="AgentHotkeyClearButton" AutomationProperties.Name="Effacer le raccourci de l'assistant vocal" Content="Effacer" Margin="8,0,0,0"
+                                    Style="{StaticResource SecondaryButton}"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="AgentHotkeyError" Style="{StaticResource InlineError}" Margin="42,4,0,0"/>
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Modèle IA de l'assistant -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE753;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Modèle IA de l'assistant"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="« Par défaut » utilise le modèle de correction (onglet Connexion et IA)"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="AgentModelBox" AutomationProperties.Name="Modèle IA de l'assistant" MinWidth="200" VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

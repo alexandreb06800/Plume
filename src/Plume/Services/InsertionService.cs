@@ -68,7 +68,7 @@ public class InsertionService
     };
 
     /// <summary>Colle `text` au curseur en préservant le presse-papiers courant (voir <see cref="PasteAndRestore"/>).</summary>
-    public PasteResult Paste(string text, IntPtr targetWindow)
+    public virtual PasteResult Paste(string text, IntPtr targetWindow)
     {
         if (string.IsNullOrEmpty(text)) return PasteResult.EmptyText;
         if (!ClipboardSnapshot.WaitUntilFree()) return PasteResult.ClipboardBusy; // avant la sauvegarde : voir Capture
@@ -82,8 +82,7 @@ public class InsertionService
     public static string ToWindowsLineEnds(string text) => text.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
     /// <summary>Colle `text` au curseur (presse-papiers + Ctrl+V), puis restaure le presse-papiers vers
-    /// `restoreTo` (ou le vide si null). Utilisé par la reformulation, qui doit restaurer le presse-papiers
-    /// INITIAL (et non la sélection capturée juste avant).
+    /// `restoreTo`.
     /// Ctrl+V n'est envoyé que si `targetWindow` est vraiment au premier plan (<c>IntPtr.Zero</c> = pas de cible
     /// connue, collage dans la fenêtre active). Le résultat dit pourquoi rien n'a été collé, le cas échéant.</summary>
     // Restauration en attente (timer de 400 ms pas encore écoulé). Tout vit sur le thread UI
@@ -91,7 +90,7 @@ public class InsertionService
     private DispatcherTimer? _restoreTimer;
     private ClipboardSnapshot? _pendingRestore;
 
-    public PasteResult PasteAndRestore(string text, IntPtr targetWindow, ClipboardSnapshot? restoreTo)
+    private PasteResult PasteAndRestore(string text, IntPtr targetWindow, ClipboardSnapshot restoreTo)
     {
         if (string.IsNullOrEmpty(text)) return PasteResult.EmptyText;
         // Fenêtre administrateur : Windows jette notre Ctrl+V sans aucune erreur, autant le dire tout de suite.
@@ -125,7 +124,7 @@ public class InsertionService
         bool sent = FocusWindow(targetWindow) && SendCtrlV() > 0;
 
         // Restauration différée pour laisser l'app cible consommer le collage.
-        ArmRestore(restoreTo ?? ClipboardSnapshot.Empty());
+        ArmRestore(restoreTo);
         return sent ? PasteResult.Pasted : PasteResult.TargetLost;
     }
 
@@ -193,8 +192,8 @@ public class InsertionService
     }
 
     /// <summary>True si la fenêtre appartient à un programme lancé en administrateur alors que Plume ne l'est pas.
-    /// Dans le doute (processus illisible) : false, on tente le collage. Quelques microsecondes.</summary>
-    private static bool IsBlockedByElevation(IntPtr window)
+    /// Dans le doute (processus illisible) : false, on tente le collage ou la copie. Quelques microsecondes.</summary>
+    public virtual bool IsBlockedByElevation(IntPtr window)
     {
         const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, TOKEN_QUERY = 0x0008;
         const int TokenElevation = 20;

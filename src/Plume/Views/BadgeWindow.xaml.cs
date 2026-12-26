@@ -41,6 +41,7 @@ public partial class BadgeWindow : Window
     private (int X, int Y) _dragStart;
     private PhysicalRect _dragOrigin;
     private bool _dragging;
+    private bool _pressed; // bouton gauche enfoncé sur la pastille (clic ou glisser en cours)
     private bool _secondClick; // vrai si l'appui en cours est le 2e d'un double-clic (ClickCount == 2)
 
     public event Action? Clicked;
@@ -66,11 +67,18 @@ public partial class BadgeWindow : Window
         MouseLeftButtonDown += Badge_MouseLeftButtonDown;
         MouseMove += Badge_MouseMove;
         MouseLeftButtonUp += Badge_MouseLeftButtonUp;
+        LostMouseCapture += (_, _) =>
+        {
+            _pressed = false;
+            // Différé : WPF doit d'abord recalculer si la souris est encore sur la pastille.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => UpdateSize(animate: true));
+        };
 
         PlaceOn(screen, saved);
 
         // Logo Plume, remplissant tout le rond (source partagée, gelée → pas de verrou fichier).
         LogoBrush.ImageSource = Plume.Services.AppLogo.Image;
+        UpdateSize(animate: false);
     }
 
     private IntPtr Hwnd => new WindowInteropHelper(this).Handle;
@@ -136,7 +144,8 @@ public partial class BadgeWindow : Window
         _dragOrigin = ScreenMetrics.WindowRect(Hwnd) ?? _dragOrigin;
         _dragging = false;
         _secondClick = e.ClickCount == 2;
-        CaptureMouse();
+        _pressed = true; // avant CaptureMouse, qui déclenche MouseLeave
+        if (!CaptureMouse()) _pressed = false;
     }
 
     private void Badge_MouseMove(object sender, MouseEventArgs e)
@@ -165,36 +174,53 @@ public partial class BadgeWindow : Window
         _secondClick = false;
     }
 
-    private void Card_MouseEnter(object sender, MouseEventArgs e)
+    private void Zone_MouseEnter(object sender, MouseEventArgs e)
     {
-        AnimateHover(1.22, 1.0);
+        UpdateSize(animate: true);
         if (_state == BadgeState.Listening) { ListenBars.Visibility = Visibility.Collapsed; ListenStop.Visibility = Visibility.Visible; }
     }
 
-    private void Card_MouseLeave(object sender, MouseEventArgs e)
+    private void Zone_MouseLeave(object sender, MouseEventArgs e)
     {
-        AnimateHover(1.0, 0.85);
+        UpdateSize(animate: true);
         ListenBars.Visibility = Visibility.Visible; ListenStop.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Au survol, la pastille grossit et devient pleinement opaque ; retour à la normale à la sortie.</summary>
-    private void AnimateHover(double scale, double opacity)
+    private const double IdleScale = 26.0 / 44; // au repos : 26 px dessinés au lieu de 44
+
+    /// <summary>Discrète au repos (26 px, plus transparente) ; 44 px au survol, pendant un appui et dès qu'elle
+    /// travaille. Un changement d'état s'applique d'un coup (retour visuel immédiat), le survol en 120 ms.</summary>
+    private void UpdateSize(bool animate)
     {
-        var dur = new System.Windows.Duration(TimeSpan.FromMilliseconds(120));
-        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
-        var sx = new System.Windows.Media.Animation.DoubleAnimation(scale, dur) { EasingFunction = ease };
-        var sy = new System.Windows.Media.Animation.DoubleAnimation(scale, dur) { EasingFunction = ease };
-        var op = new System.Windows.Media.Animation.DoubleAnimation(opacity, dur) { EasingFunction = ease };
-        CardScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, sx);
-        CardScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, sy);
-        Card.BeginAnimation(OpacityProperty, op);
+        // Pendant un appui, la capture va à la fenêtre et WPF croit la pastille quittée : _pressed la garde grande.
+        bool active = _pressed || Zone.IsMouseOver;
+        double scale = active || _state != BadgeState.Idle ? 1 : IdleScale;
+        double opacity = active ? 1 : _state != BadgeState.Idle ? 0.85 : 0.7;
+        SetOrAnimate(CardScale, System.Windows.Media.ScaleTransform.ScaleXProperty, scale, animate);
+        SetOrAnimate(CardScale, System.Windows.Media.ScaleTransform.ScaleYProperty, scale, animate);
+        SetOrAnimate(Card, OpacityProperty, opacity, animate);
+    }
+
+    private static void SetOrAnimate<T>(T target, DependencyProperty property, double value, bool animate)
+        where T : DependencyObject, System.Windows.Media.Animation.IAnimatable
+    {
+        if (!animate)
+        {
+            target.BeginAnimation(property, null); // une animation finie garderait la main sur la valeur
+            target.SetValue(property, value);
+            return;
+        }
+        target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(value, new Duration(TimeSpan.FromMilliseconds(120)))
+        {
+            EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+        });
     }
 
     private enum BadgeState { Idle, Listening, Processing, Error }
     private BadgeState _state = BadgeState.Idle;
     private System.Windows.Media.Animation.DoubleAnimation? _spin;
     private System.Windows.Media.Effects.DropShadowEffect? _haloListen; // halo vert (écoute), créé une fois
-    private System.Windows.Media.Effects.DropShadowEffect? _haloBusy;   // halo bleu (traitement), créé une fois
+    private System.Windows.Media.Effects.DropShadowEffect? _haloBusy;   // halo violet (traitement), créé une fois
     private System.Windows.Media.Effects.DropShadowEffect? _haloError;  // halo rouge (erreur), créé une fois
 
     // Barres de niveau (écoute) : hauteurs de repos (aucun son) et lissage pour un mouvement naturel.
@@ -237,6 +263,7 @@ public partial class BadgeWindow : Window
         ErrorGlyph.Visibility  = s == BadgeState.Error      ? Visibility.Visible : Visibility.Collapsed;
         ListenStop.Visibility  = Visibility.Collapsed;
         ListenBars.Visibility  = Visibility.Visible;
+        UpdateSize(animate: false);
 
         if (s == BadgeState.Listening)
         {
@@ -245,12 +272,12 @@ public partial class BadgeWindow : Window
             Bar1.Height = Bar2.Height = Bar3.Height = BarRestHeight;
         }
 
-        // Halo : vert pendant l'écoute, bleu pendant le traitement, rouge en erreur, rien au repos. Porté par l'ellipse Halo
+        // Halo : vert pendant l'écoute, violet pendant le traitement, rouge en erreur, rien au repos. Porté par l'ellipse Halo
         // (et non par Card) : les barres de niveau qui bougent ne forcent pas le recalcul du flou.
         Halo.Effect = s switch
         {
             BadgeState.Listening => _haloListen ??= MakeHalo(ThemeColor("GreenColor")),   // vert (assorti aux barres)
-            BadgeState.Processing => _haloBusy ??= MakeHalo(ThemeColor("HaloBusyColor")), // bleu
+            BadgeState.Processing => _haloBusy ??= MakeHalo(ThemeColor("VioletColor")), // violet (assorti à l'arc)
             BadgeState.Error => _haloError ??= MakeHalo(ThemeColor("BadgeErrorColor")),   // rouge
             _ => null,
         };

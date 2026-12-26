@@ -40,6 +40,7 @@ public partial class DictationController
             // appui arrête — même règle que la dictée (SecondPressStops).
             else if (_state == State.Listening && mode == _mode && SecondPressStops(true, _listeningVk))
                 StopAndProcess();
+            else if (_state == State.Listening) ExplainSlowMic();
         }
         else
         {
@@ -47,7 +48,7 @@ public partial class DictationController
             {
                 case State.Idle: StartListening(mode, vk, style); break;
                 // Exclusion mutuelle : seul le MÊME mode peut arrêter l'écoute en cours.
-                case State.Listening: if (mode == _mode) StopAndProcess(); break;
+                case State.Listening: if (mode == _mode) StopAndProcess(); else ExplainSlowMic(); break;
                 case State.Working: break; // ignore pendant le traitement
             }
         }
@@ -75,7 +76,7 @@ public partial class DictationController
 
             // Copie locale : la conversation survit à la fermeture de la fenêtre pendant la question.
             var conversation = _session ??= new AgentSession();
-            // Modèle de l'assistant vocal : celui choisi dans Général, sinon le modèle de nettoyage global.
+            // Modèle de l'assistant vocal : celui choisi dans les Réglages, sinon le modèle de correction.
             var agentModel = string.IsNullOrWhiteSpace(cfg.AgentModel) ? cfg.CleanupModel : cfg.AgentModel!;
             var answer = await _agent.AskAsync(conversation, question, DateTime.Now, agentModel,
                 apiKey, groqKey, cfg.Vocabulary, cts.Token, CleanupTimeout);
@@ -89,7 +90,7 @@ public partial class DictationController
         catch (OpenRouterException ex)
         {
             ReportError(ex.Message);
-            if (ex.IsUnauthorized) OpenSettingsRequested?.Invoke();
+            if (ex.IsUnauthorized) KeyRefused?.Invoke(ex.IsGroqKey);
         }
         catch
         {

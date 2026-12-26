@@ -1,14 +1,13 @@
 <UserControl x:Class="Plume.Views.SettingsPanels.StylePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             MaxWidth="600" HorizontalAlignment="Left">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
-        <TextBlock Text="Styles du menu" Style="{StaticResource PageTitle}"/>
+        <TextBlock Text="Styles" Style="{StaticResource PageTitle}"/>
         <TextBlock Text="Sélectionne un texte, clique la pastille Plume et choisis un style. Les favoris apparaissent en tête du menu. Glisse une ligne pour changer l'ordre."
                    Style="{StaticResource RowSubtitle}" MaxWidth="520" HorizontalAlignment="Left" Margin="2,-12,0,12"/>
 
         <ListBox x:Name="StyleList" BorderThickness="0" Background="Transparent" AllowDrop="True"
-                 AutomationProperties.Name="Styles du menu">
+                 AutomationProperties.Name="Styles">
             <!-- Sans ScrollViewer interne : la liste est affichée en entier, et la molette fait défiler la page. -->
             <ListBox.Template>
                 <ControlTemplate TargetType="ListBox">
@@ -110,7 +109,7 @@
                         </Border>
                         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource RowTitle}" Text="Instructions"/>
-                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Le prompt envoyé au modèle pour appliquer ce style"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Ce que Plume demande à l'IA pour appliquer ce style"/>
                         </StackPanel>
                     </Grid>
                     <TextBox x:Name="StylePromptBox" AutomationProperties.Name="Instructions du style" Style="{StaticResource FieldTextBox}"
@@ -196,7 +195,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
                         <TextBlock Style="{StaticResource RowTitle}" Text="Modèle IA de ce style"/>
-                        <TextBlock Style="{StaticResource RowSubtitle}" Text="« Par défaut » utilise le modèle de nettoyage global (onglet Général)"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="« Par défaut » utilise le modèle de correction (onglet Connexion et IA)"/>
                     </StackPanel>
                     <ComboBox Grid.Column="2" x:Name="StyleModelBox" AutomationProperties.Name="Modèle IA de ce style" MinWidth="200" VerticalAlignment="Center"/>
                 </Grid>
@@ -204,13 +203,26 @@
                 <TextBlock x:Name="StyleFormError" Style="{StaticResource InlineError}" Margin="54,0,12,0"/>
 
                 <!-- « Supprimer » à l'écart, à droite : pas de clic par erreur à côté d'« Enregistrer ». -->
-                <DockPanel Margin="54,8,12,12" LastChildFill="False">
-                    <Button x:Name="SaveStyleButton" Content="Enregistrer" Style="{StaticResource PrimaryButton}"/>
+                <DockPanel x:Name="StyleButtonsRow" Margin="54,8,12,12" LastChildFill="False">
+                    <Button x:Name="SaveStyleButton" Content="Enregistrer le style" Style="{StaticResource PrimaryButton}"/>
                     <Button x:Name="CancelStyleButton" Content="Annuler" Margin="8,0,0,0"
                             Style="{StaticResource SecondaryButton}" Visibility="Collapsed"/>
                     <Button x:Name="StyleDeleteButton" DockPanel.Dock="Right" Content="Supprimer"
                             Foreground="{DynamicResource ErrorBrush}" Style="{StaticResource SecondaryButton}"/>
                 </DockPanel>
+
+                <!-- Confirmation : prend la place des boutons, sans fenêtre en plus. Entrée (sur « Garder ») ou Échap ne supprime rien. -->
+                <Border x:Name="DeleteConfirm" Visibility="Collapsed" Margin="54,8,12,12" Padding="14,12" CornerRadius="8"
+                        BorderThickness="1" BorderBrush="{DynamicResource ErrorBrush}">
+                    <StackPanel>
+                        <TextBlock x:Name="DeleteConfirmTitle" Style="{StaticResource RowTitle}"/>
+                        <TextBlock Text="Ses instructions seront perdues." Style="{StaticResource RowSubtitle}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button x:Name="DeleteKeepButton" Content="Garder" Style="{StaticResource SecondaryButton}"/>
+                            <Button x:Name="DeleteConfirmButton" Content="Supprimer" Margin="8,0,0,0" Style="{StaticResource DangerButton}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </Border>
     </StackPanel>

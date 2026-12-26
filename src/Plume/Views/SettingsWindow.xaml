@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:panels="clr-namespace:Plume.Views.SettingsPanels"
-        Title="Plume — Paramètres" Width="800" Height="760" MinWidth="720" MinHeight="480"
+        Title="Plume — Réglages" Width="800" Height="760" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         SizeToContent="Manual"
         FontFamily="{StaticResource UiFont}" Background="{DynamicResource BgBrush}">
@@ -24,10 +24,10 @@
                 <ListBox Grid.Row="0" x:Name="NavList" AutomationProperties.Name="Onglets des réglages" Margin="10,12" Background="Transparent"
                          BorderThickness="0" ItemContainerStyle="{StaticResource NavItem}"
                          SelectedIndex="0">
-                    <ListBoxItem AutomationProperties.Name="Général">
+                    <ListBoxItem AutomationProperties.Name="Dictée">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/>
-                            <TextBlock Text="Général" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE720;"/>
+                            <TextBlock Text="Dictée" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Dictionnaire">
@@ -42,10 +42,28 @@
                             <TextBlock Text="Styles" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="À propos">
+                    <ListBoxItem AutomationProperties.Name="Assistant vocal">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;"/>
-                            <TextBlock Text="À propos" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE8BD;"/>
+                            <TextBlock Text="Assistant vocal" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Pastille et Windows">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;"/>
+                            <TextBlock Text="Pastille et Windows" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Connexion et IA">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE774;"/>
+                            <TextBlock Text="Connexion et IA" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="Aide">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavIcon}" Text="&#xE897;"/>
+                            <TextBlock Text="Aide" VerticalAlignment="Center"/>
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
@@ -78,12 +96,19 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="PageScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <Grid Margin="20,18,20,18">
-                <panels:GeneralPanel x:Name="PanelGeneral"/>
+                <!-- Même largeur pour tous les onglets, calée à gauche -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="600"/>
+                </Grid.ColumnDefinitions>
+                <panels:DicteePanel x:Name="PanelDictee"/>
                 <panels:DictionnairePanel x:Name="PanelDico" Visibility="Collapsed"/>
                 <panels:StylePanel x:Name="PanelStyle" Visibility="Collapsed"/>
-                <panels:AProposPanel x:Name="PanelAbout" Visibility="Collapsed"/>
+                <panels:AssistantPanel x:Name="PanelAssistant" Visibility="Collapsed"/>
+                <panels:PastillePanel x:Name="PanelPastille" Visibility="Collapsed"/>
+                <panels:ConnexionPanel x:Name="PanelConnexion" Visibility="Collapsed"/>
+                <panels:AidePanel x:Name="PanelAide" Visibility="Collapsed"/>
             </Grid>
             </ScrollViewer>
 

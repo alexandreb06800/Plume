@@ -8,22 +8,21 @@ namespace Plume.Views;
 
 /// <summary>Fenêtre des Réglages : chrome commun (barre latérale, pied « Enregistré automatiquement »,
 /// agrégation de la config) et délégation à un onglet par <see cref="Views.SettingsPanels"/> UserControl
-/// (General/Dictionnaire/Style/APropos). La logique propre à chaque onglet vit dans le fichier partiel
-/// correspondant : SettingsWindow.General.cs, .Dictionnaire.cs, .Styles.cs, .APropos.cs — qui référencent
-/// les éléments nommés du panneau via le champ généré (ex. <c>PanelGeneral.SttCombo</c>, modificateur par
+/// (sept onglets). La logique propre à chaque onglet vit dans le fichier partiel correspondant (Dictee,
+/// Dictionnaire, Styles, Assistant, Pastille, Connexion, Aide), qui référence
+/// les éléments nommés du panneau via le champ généré (ex. <c>PanelConnexion.SttCombo</c>, modificateur par
 /// défaut <c>internal</c>, même assembly).</summary>
 public partial class SettingsWindow : Window
 {
     private readonly ConfigService _configService;
     private readonly AppConfig _config;
     private readonly Action<AppConfig> _onSaved;
-    private readonly Func<string?> _getLastText;
+    private readonly UIElement[] _panels; // même ordre que NavList
 
     private bool _loaded; // vrai une fois l'UI initialisée : empêche les sauvegardes pendant le chargement
     private Dictionary<string, DayUsage>? _days; // lu paresseusement à l'ouverture (jamais au boot)
 
-    public SettingsWindow(ConfigService configService, AppConfig config, Action<AppConfig> onSaved,
-                          Func<string?> getLastText)
+    public SettingsWindow(ConfigService configService, AppConfig config, Action<AppConfig> onSaved)
     {
         InitializeComponent();
         AppLogo.Apply(this); // icône de fenêtre (barre des tâches / titre)
@@ -46,21 +45,24 @@ public partial class SettingsWindow : Window
         _configService = configService;
         _config = config;
         _onSaved = onSaved;
-        _getLastText = getLastText;
 
-        InitGeneral();
+        InitDictee();
         InitDictionnaire();
         InitStyles();
-        InitAbout();
+        InitAssistant();
+        InitPastille();
+        InitConnexion();
+        InitAide();
         if (_configService.SavesSuspended) ShowSaveStatus(saved: false);
 
-        // Navigation sidebar → bascule des panneaux.
+        // Navigation sidebar → bascule des panneaux ; chaque onglet s'ouvre en haut de page.
+        _panels = new UIElement[] { PanelDictee, PanelDico, PanelStyle, PanelAssistant, PanelPastille, PanelConnexion, PanelAide };
         NavList.SelectionChanged += (_, _) =>
         {
-            PanelGeneral.Visibility = NavList.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-            PanelDico.Visibility    = NavList.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-            PanelStyle.Visibility   = NavList.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
-            PanelAbout.Visibility   = NavList.SelectedIndex == 3 ? Visibility.Visible : Visibility.Collapsed;
+            CancelHotkeyCapture(); // sinon les touches tapées dans l'autre onglet seraient avalées
+            for (int i = 0; i < _panels.Length; i++)
+                _panels[i].Visibility = i == NavList.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+            PageScroll.ScrollToTop();
         };
 
         // Statistiques (pied de sidebar : temps gagné + détail, selon la période choisie).
@@ -77,32 +79,32 @@ public partial class SettingsWindow : Window
     private void BuildConfigFromUi()
     {
         // En édition avec une saisie → nouvelle clé ; sinon on conserve la clé existante.
-        if (PanelGeneral.ApiKeyEditPanel.Visibility == Visibility.Visible && !string.IsNullOrWhiteSpace(PanelGeneral.ApiKeyBox.Password))
-            _config.OpenRouterApiKey = PanelGeneral.ApiKeyBox.Password;
-        if (PanelGeneral.GroqKeyEditPanel.Visibility == Visibility.Visible && !string.IsNullOrWhiteSpace(PanelGeneral.GroqKeyBox.Password))
-            _config.GroqApiKey = PanelGeneral.GroqKeyBox.Password;
-        _config.SttModel = ResolveComboModel(PanelGeneral.SttCombo, ModelCatalog.Stt, _config.SttModel);
-        _config.CleanupModel = ResolveComboModel(PanelGeneral.CleanupCombo, ModelCatalog.Cleanup, _config.CleanupModel);
-        _config.StartWithWindows = PanelGeneral.StartupBox.IsChecked == true;
-        _config.DictationMode = PanelGeneral.ModeBox.SelectedIndex == 1 ? "hold" : "toggle";
-        _config.MaxListeningSeconds = IndexToMaxSeconds(PanelGeneral.MaxDurationBox.SelectedIndex);
-        _config.AgentEnabled = PanelGeneral.AgentEnabledBox.IsChecked == true;
-        _config.AgentModel = ModelComboId(PanelGeneral.AgentModelBox.SelectedIndex); // modèle de l'assistant vocal (null = global)
+        if (PanelConnexion.ApiKeyEditPanel.Visibility == Visibility.Visible && !string.IsNullOrWhiteSpace(PanelConnexion.ApiKeyBox.Password))
+            _config.OpenRouterApiKey = PanelConnexion.ApiKeyBox.Password;
+        if (PanelConnexion.GroqKeyEditPanel.Visibility == Visibility.Visible && !string.IsNullOrWhiteSpace(PanelConnexion.GroqKeyBox.Password))
+            _config.GroqApiKey = PanelConnexion.GroqKeyBox.Password;
+        _config.SttModel = ResolveComboModel(PanelConnexion.SttCombo, ModelCatalog.Stt, _config.SttModel);
+        _config.CleanupModel = ResolveComboModel(PanelConnexion.CleanupCombo, ModelCatalog.Cleanup, _config.CleanupModel);
+        _config.StartWithWindows = PanelPastille.StartupBox.IsChecked == true;
+        _config.DictationMode = PanelDictee.ModeBox.SelectedIndex == 1 ? "hold" : "toggle";
+        _config.MaxListeningSeconds = IndexToMaxSeconds(PanelDictee.MaxDurationBox.SelectedIndex);
+        _config.AgentEnabled = PanelAssistant.AgentEnabledBox.IsChecked == true;
+        _config.AgentModel = ChosenModel(PanelAssistant.AgentModelBox); // modèle de l'assistant vocal (null = global)
         // _config.AgentHotkey est déjà posé par la capture / Effacer.
-        _config.ThemeMode = PanelGeneral.ThemeBox.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "auto" };
-        if (PanelGeneral.MicBox.SelectedIndex >= 0) _config.InputDevice = _micChoices[PanelGeneral.MicBox.SelectedIndex].Name;
+        _config.ThemeMode = PanelPastille.ThemeBox.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "auto" };
+        if (PanelDictee.MicBox.SelectedIndex >= 0) _config.InputDevice = _micChoices[PanelDictee.MicBox.SelectedIndex].Name;
         _config.Vocabulary = PanelDico.Vocabulary.ToList();
         _config.Replacements = PanelDico.GetReplacementRules();
         _config.LineBreakCommandsEnabled = PanelDico.LineBreakCommandsEnabled;
 
-        _config.DictationPrompt = PanelGeneral.DictationPromptBox.Text;
-        _config.DictationTemperature = PanelGeneral.DictationTempSlider.Value;
-        _config.ShowBadge = PanelGeneral.ShowBadgeBox.IsChecked == true;
-        _config.BadgeOnAllScreens = PanelGeneral.BadgeScreensBox.SelectedIndex != 1;
-        _config.TickSoundsEnabled = PanelGeneral.TickSoundsBox.IsChecked == true;
-        _config.StartTickSound = SoundComboId(PanelGeneral.StartTickBox.SelectedIndex);
-        _config.EndTickSound = SoundComboId(PanelGeneral.EndTickBox.SelectedIndex);
-        _config.DiagnosticsLogEnabled = PanelGeneral.DiagLogBox.IsChecked == true;
+        _config.DictationPrompt = PanelConnexion.DictationPromptBox.Text;
+        _config.DictationTemperature = PanelConnexion.DictationTempSlider.Value;
+        _config.ShowBadge = PanelPastille.ShowBadgeBox.IsChecked == true;
+        _config.BadgeOnAllScreens = PanelPastille.BadgeScreensBox.SelectedIndex != 1;
+        _config.TickSoundsEnabled = PanelDictee.TickSoundsBox.IsChecked == true;
+        _config.StartTickSound = SoundComboId(PanelDictee.StartTickBox.SelectedIndex);
+        _config.EndTickSound = SoundComboId(PanelDictee.EndTickBox.SelectedIndex);
+        _config.DiagnosticsLogEnabled = PanelAide.DiagLogBox.IsChecked == true;
         // Les styles vivent dans _styles ; ne pas y reporter le brouillon non enregistré.
         _config.SelectionStyles = _styles
             .Where(r => _draftStyle is null || r.Style.Id != _draftStyle.Id)

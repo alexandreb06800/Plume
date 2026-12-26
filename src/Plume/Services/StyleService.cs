@@ -109,7 +109,7 @@ public static class StyleService
         bool resultInWindow, double temperature, string? model)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Donne un nom au style.";
-        if (string.IsNullOrWhiteSpace(prompt)) return "Le prompt ne peut pas être vide.";
+        if (string.IsNullOrWhiteSpace(prompt)) return "Les instructions ne peuvent pas être vides.";
         style.Name = name.Trim();
         style.Prompt = prompt;
         style.WithVoice = withVoice ?? style.WithVoice;

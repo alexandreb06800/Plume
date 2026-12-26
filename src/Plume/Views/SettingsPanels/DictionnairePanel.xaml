@@ -1,7 +1,6 @@
 <UserControl x:Class="Plume.Views.SettingsPanels.DictionnairePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             MaxWidth="600" HorizontalAlignment="Left">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel>
         <TextBlock Text="Dictionnaire" Style="{StaticResource PageTitle}"/>
 
@@ -49,7 +48,7 @@
 
         <!-- Remplacements : formulaire en carte + lignes-cartes (cohérent avec l'onglet Styles) -->
         <TextBlock Text="Remplacements" Style="{StaticResource GroupLabel}"/>
-        <TextBlock Text="Dicte le raccourci, Plume insère le texte complet (ex. : emevem → exemple.fr)"
+        <TextBlock Text="Tu dis un mot court, Plume écrit le texte complet (ex. : emevem → exemple.fr)"
                    Style="{StaticResource RowSubtitle}" Margin="2,-5,0,8"/>
         <Border Style="{StaticResource GroupBorder}" Margin="0,0,0,8">
             <Grid Margin="12,10">
@@ -63,14 +62,14 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <TextBlock Text="Raccourci dicté" Style="{StaticResource RowSubtitle}" Margin="2,0,0,4"/>
-                <TextBlock Grid.Column="2" Text="Texte inséré (Ctrl+Entrée pour ajouter)"
+                <TextBlock Text="Quand tu dis" Style="{StaticResource RowSubtitle}" Margin="2,0,0,4"/>
+                <TextBlock Grid.Column="2" Text="Plume écrit (Ctrl+Entrée pour ajouter)"
                            Style="{StaticResource RowSubtitle}" Margin="2,0,0,4"/>
-                <TextBox x:Name="ReplFrom" AutomationProperties.Name="Raccourci dicté" Grid.Row="1" Style="{StaticResource FieldTextBox}"
+                <TextBox x:Name="ReplFrom" AutomationProperties.Name="Quand tu dis" Grid.Row="1" Style="{StaticResource FieldTextBox}"
                          VerticalAlignment="Top"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="→" Margin="10,6"
                            Foreground="{DynamicResource TertiaryBrush}" VerticalAlignment="Top"/>
-                <TextBox x:Name="ReplTo" AutomationProperties.Name="Texte inséré" Grid.Row="1" Grid.Column="2" MinHeight="56"
+                <TextBox x:Name="ReplTo" AutomationProperties.Name="Plume écrit" Grid.Row="1" Grid.Column="2" MinHeight="56"
                          Style="{StaticResource FieldTextBox}" AcceptsReturn="True" TextWrapping="Wrap"
                          VerticalScrollBarVisibility="Auto"/>
                 <Button x:Name="ReplAdd" AutomationProperties.Name="Ajouter le remplacement" Grid.Row="2" Grid.Column="2" Content="Ajouter" Width="80"
@@ -128,8 +127,7 @@
             </ListBox.ItemContainerStyle>
         </ListBox>
 
-        <TextBlock Text="Commandes vocales" Style="{StaticResource GroupLabel}"/>
-        <Border Style="{StaticResource GroupBorder}">
+        <Border Style="{StaticResource GroupBorder}" Margin="0,14,0,0">
             <Grid Margin="12,10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -140,11 +138,11 @@
                     <TextBlock Style="{StaticResource RowIcon}" Text="&#xE70F;"/>
                 </Border>
                 <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
-                    <TextBlock Style="{StaticResource RowTitle}" Text="Commandes de saut de ligne"/>
+                    <TextBlock Style="{StaticResource RowTitle}" Text="Retours à la ligne"/>
                     <TextBlock Style="{StaticResource RowSubtitle}"
                                Text="« à la ligne », « nouveau paragraphe »… deviennent de vrais retours à la ligne"/>
                 </StackPanel>
-                <CheckBox Grid.Column="2" x:Name="LineBreakCommandsBox" AutomationProperties.Name="Commandes de saut de ligne" VerticalAlignment="Center"
+                <CheckBox Grid.Column="2" x:Name="LineBreakCommandsBox" AutomationProperties.Name="Retours à la ligne" VerticalAlignment="Center"
                           Style="{StaticResource ToggleSwitch}"/>
             </Grid>
         </Border>

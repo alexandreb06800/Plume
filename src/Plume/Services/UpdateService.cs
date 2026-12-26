@@ -19,7 +19,7 @@ public sealed class UpdateException : Exception
 }
 
 /// <summary>
-/// Mise à jour à la demande (bouton « Vérifier les mises à jour » de l'onglet À propos) : lit la dernière
+/// Mise à jour à la demande (bouton « Vérifier les mises à jour » de l'onglet Aide) : lit la dernière
 /// Release du dépôt GitHub, télécharge l'archive, vérifie son empreinte, remplace l'exe et ses ressources.
 /// RIEN n'est fait au démarrage ni en arrière-plan : aucun appel réseau sans clic (RÈGLE PRIMORDIALE et
 /// docs/confidentialite-flux-donnees.md). Le dépôt est public : lecture anonyme, aucun jeton.

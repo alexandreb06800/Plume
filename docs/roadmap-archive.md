@@ -4,6 +4,15 @@
 
 ---
 
+## 5.4.23 — Réglages réorganisés, pastille discrète, dictée à réessayer ✅ (livrée le 2026-12-26)
+Demande : choix visuels et corrections de la revue du 2026-12-25.
+- **Réglages** : sept onglets, un par sujet (Dictée, Dictionnaire, Styles, Assistant vocal, Pastille et Windows, Connexion et IA, Aide) ; Général et À propos disparaissent. Noms simplifiés (« correction » au lieu de « nettoyage », « Réglages » partout). Une clé refusée ouvre les Réglages sur sa ligne.
+- **Menus** : pastille = styles d'abord, touches 1 à 9 (rangée du haut et pavé numérique, au relâchement de la touche, menu ouvert seulement) ; icône = menu réduit.
+- **Affichage** : interrupteurs violets ; pastille de 26 px au repos (zone cliquable de 36 px), 44 px au survol et au travail, halo violet pendant le traitement ; suppression d'un style confirmée dans la fiche ; 5 versions dans l'Aide, toutes dans `docs/nouveautes.md`.
+- **« Réessayer la dernière dictée »** (`FailedDictation`) : après un échec de transcription, audio gardé en mémoire seulement, 10 minutes au plus, effacé dès la réussite ou la dictée suivante.
+- **Presse-papiers** : rendu dès que la sélection est lue ; une copie faite pendant un style n'est plus écrasée. Limite connue : une copie faite dans les 0,4 s après un collage de Plume peut encore l'être.
+- **Solidités** : appui expliqué quand le micro ne répond pas ; modèle ajouté à la main conservé « (personnalisé) » ; vraie raison affichée pour une fenêtre ouverte en administrateur.
+
 ## 5.4.22 — Écrans plus lisibles, clé et sélection protégées ✅ (livrée le 2026-12-25)
 Demande : revue du 2026-12-25 (erreurs, rapidité, design).
 - **Erreurs** : « Annuler » la saisie d'une clé API n'enregistre plus la saisie (boutons non focalisables) ; `SelectionService` : presse-papiers vide ou illisible = attendre encore, jamais « aucune sélection » ; pastille recliquée, menu ouvert : le menu se ferme (il devenait la fenêtre cible) ; mise à jour : redémarrage après la fin de la dictée (`DictationController.IsBusy`) ; `AudioCaptureService` : micro créé sans contexte d'interface, plus de gel d'environ 1 s dans la prise en main ; flèche des listes de modèles ; id de modèle tapé à la main enregistré en changeant d'application.

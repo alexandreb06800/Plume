@@ -3,12 +3,11 @@ using Plume.Models;
 
 namespace Plume.Services;
 
-/// <summary>Texte capturé depuis la sélection active + état du presse-papiers à restaurer.</summary>
+/// <summary>Texte capturé depuis la sélection active.</summary>
 public sealed class CapturedSelection
 {
     public string? Text { get; init; } // null/vide = aucune sélection
-    public ClipboardSnapshot Original { get; init; } = ClipboardSnapshot.Empty(); // presse-papiers avant capture
-    public bool ClipboardBusy { get; init; } // presse-papiers verrouillé : rien n'a été lu ni écrit, rien à restaurer
+    public bool ClipboardBusy { get; init; } // presse-papiers verrouillé : rien n'a été lu ni écrit
 }
 
 /// <summary>
@@ -60,8 +59,9 @@ public class SelectionService
         return clipboardAfter;
     }
 
-    /// <summary>Capture la sélection de la fenêtre au premier plan. Ne lève jamais. Ne restaure pas
-    /// le presse-papiers (le caller décide : RestoreClipboard sur échec, ou collage du résultat sur succès).
+    /// <summary>Capture la sélection de la fenêtre au premier plan. Ne lève jamais. Rend le presse-papiers
+    /// à l'utilisateur dès la sélection lue : ce qu'il copie pendant que le style écoute ou travaille est à lui,
+    /// l'appelant n'a donc rien à restaurer et colle le résultat comme une dictée.
     /// Async non-bloquant : `await Task.Delay` entre les lectures → le thread UI ne gèle jamais (l'overlay
     /// reste fluide). À appeler SUR le thread UI (le presse-papiers WPF exige le thread STA).</summary>
     public async Task<CapturedSelection> CaptureSelectionAsync()
@@ -87,18 +87,11 @@ public class SelectionService
             if (!string.IsNullOrEmpty(after) && after != Sentinel) break; // l'app a écrit la sélection
         }
 
-        return new CapturedSelection
-        {
-            Text = InterpretCapture(Sentinel, after),
-            Original = original
-        };
-    }
+        // Presse-papiers verrouillé : restauration confiée à `restoreLater`, reprise par le collage du résultat
+        // si elle est encore en attente à ce moment-là.
+        if (!original.Restore()) _restoreLater(original);
 
-    /// <summary>Restaure le presse-papiers tel qu'il était avant la capture (texte, image, fichiers ou vide).
-    /// Presse-papiers verrouillé : restauration confiée à `restoreLater`. Ne lève jamais.</summary>
-    public void RestoreClipboard(CapturedSelection sel)
-    {
-        if (!sel.Original.Restore()) _restoreLater(sel.Original);
+        return new CapturedSelection { Text = InterpretCapture(Sentinel, after) };
     }
 
     private static void SendCtrlC()

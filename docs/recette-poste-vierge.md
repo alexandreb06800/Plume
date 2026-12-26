@@ -6,7 +6,7 @@
 > Version minimale à tester : **5.3.8** (les PlumeSetup ≤ 5.3.7 contiennent le bug d'onboarding 100 % Groq).
 >
 > Cocher au fil de l'eau. En cas d'échec : noter le comportement observé, activer le journal de
-> diagnostic (Réglages → Général → Diagnostic) et rejouer l'étape avant de conclure.
+> diagnostic (Réglages → Aide → Journal de diagnostic) et rejouer l'étape avant de conclure.
 
 ## 0. Préparation (sur ton poste, avant d'aller sur la machine de test)
 
@@ -40,12 +40,12 @@
 - [ ] **Style écrit** : taper une phrase avec des fautes dans le Bloc-notes, la sélectionner, pastille → « Affiner » → la sélection est remplacée par la version corrigée ; le presse-papiers d'avant est intact (copier un mot avant le test, coller après : le mot revient).
 - [ ] **Commande vocale** : sélectionner un texte, menu → « Commande vocale », dicter « mets ce texte en liste à puces » → la sélection est transformée.
 - [ ] **Assistant vocal** : Ctrl+Alt+A → poser une question → la fenêtre de réponse s'ouvre ; poser une question de suivi (Ctrl+Alt+A à nouveau) → la conversation continue ; « Insérer au curseur » → la réponse se colle dans le document et la fenêtre se ferme.
-- [ ] **Copier le dernier message** : menu tray (clic droit sur l'icône) → « Copier le dernier message » → colle bien la dernière dictée.
+- [ ] **Copier le dernier texte** : menu tray (clic droit sur l'icône) → « Copier le dernier texte » → colle bien la dernière dictée.
 - [ ] **Confidentialité presse-papiers** : après une dictée, ouvrir Win+V → le texte dicté **n'apparaît pas** dans l'historique.
 
 ## 4. Cas limites (5 minutes)
 
-- [ ] **Sans réseau** : couper le Wi-Fi → dicter → bulle claire (« Pas de réseau ou délai dépassé ») , la pastille revient au repos, l'app reste utilisable. Rallumer le Wi-Fi → la dictée suivante marche sans redémarrer.
+- [ ] **Sans réseau** : couper le Wi-Fi → dicter → bulle claire (« Pas de réseau ou délai dépassé ») , la pastille revient au repos, l'app reste utilisable. Rallumer le Wi-Fi → clic sur la pastille → « Réessayer la dernière dictée » → le texte s'insère, puis l'entrée disparaît du menu. La dictée suivante marche sans redémarrer.
 - [ ] **Silence** : lancer une dictée, ne rien dire, arrêter → rien n'est inséré, pas d'erreur.
 - [ ] **Image dans le presse-papiers** : faire une capture d'écran (elle va dans le presse-papiers), dicter, puis Ctrl+V → **l'image** se colle (le presse-papiers a été restauré).
 - [ ] **Redémarrage d'explorer.exe** (Gestionnaire des tâches → Explorateur Windows → Redémarrer) → l'icône tray de Plume **revient toute seule**.
@@ -56,7 +56,7 @@
 ## 5. Redémarrage et cycle de vie
 
 - [ ] Redémarrer Windows → Plume **démarre seul** (icône tray présente sans rien lancer).
-- [ ] Réglages → À propos : « Version 5.3.8 » (ou plus récente) et le changelog s'affiche.
+- [ ] Réglages → Aide : « Version 5.3.8 » (ou plus récente) et le changelog s'affiche.
 - [ ] *(Optionnel, si la machine de test est jetable)* Désinstaller (Paramètres → Applications) → `%LOCALAPPDATA%\Plume` supprimé, plus de démarrage auto, **mais** `%APPDATA%\Plume` (config + clés) conservé. Réinstaller → Plume retrouve la clé et les réglages, l'onboarding ne réapparaît pas.
 
 ## Verdict

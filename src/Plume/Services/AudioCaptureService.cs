@@ -31,7 +31,7 @@ public class AudioCaptureService : IDisposable
     /// par opposition à un arrêt volontaire via <see cref="Stop"/> (qui désabonne avant d'arrêter).</summary>
     public event Action? DeviceLost;
 
-    public bool TryStart(string? deviceName, int maxSeconds, out string? error)
+    internal virtual bool TryStart(string? deviceName, int maxSeconds, out string? error)
     {
         error = null;
         // Défensif : ferme toute capture déjà ouverte avant d'en démarrer une nouvelle. Ne devrait jamais
@@ -96,7 +96,7 @@ public class AudioCaptureService : IDisposable
         return list;
     }
 
-    /// <summary>Choix du menu « Microphone » : micro par défaut (nom null), périphériques présents, puis le micro
+    /// <summary>Choix du menu « Micro » : micro par défaut (nom null), périphériques présents, puis le micro
     /// enregistré s'il est débranché, pour ne pas l'oublier au prochain enregistrement.</summary>
     public static List<(string? Name, string Label)> InputChoices(IEnumerable<string> devices, string? saved)
     {

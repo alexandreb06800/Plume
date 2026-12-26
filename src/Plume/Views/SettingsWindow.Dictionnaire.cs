@@ -1,7 +1,7 @@
 namespace Plume.Views;
 
 /// <summary>Logique de l'onglet « Dictionnaire ». Le panneau (<see cref="SettingsPanels.DictionnairePanel"/>)
-/// est autonome (vocabulaire, remplacements, commandes de saut de ligne) ; ce fichier ne fait que charger la
+/// est autonome (vocabulaire, remplacements, retours à la ligne) ; ce fichier ne fait que charger la
 /// config initiale et relayer les changements vers <see cref="Persist"/>.</summary>
 public partial class SettingsWindow
 {

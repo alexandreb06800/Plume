@@ -5,30 +5,54 @@ using Plume.Services;
 
 namespace Plume.Views;
 
-/// <summary>Logique de l'onglet « À propos » : version courante, réouverture de l'onboarding et mise à jour
-/// à la demande (bouton « Vérifier les mises à jour » — aucun appel réseau sans clic).</summary>
+/// <summary>Logique de l'onglet « Aide » : version courante, réouverture de l'onboarding, journal de diagnostic et mise
+/// à jour à la demande (bouton « Vérifier les mises à jour » — aucun appel réseau sans clic).</summary>
 public partial class SettingsWindow
 {
     private UpdateInfo? _pendingUpdate; // version trouvée, en attente du clic « Installer et redémarrer »
     private bool _updateBusy;
 
-    private void InitAbout()
+    private void InitAide()
     {
-        // À propos : rouvre l'assistant de prise en main (V8-B) à la demande.
-        PanelAbout.ReplayOnboardingButton.Click += (_, _) => ((App)System.Windows.Application.Current).OpenOnboarding();
+        // Rouvre l'assistant de prise en main (V8-B) à la demande.
+        PanelAide.ReplayOnboardingButton.Click += (_, _) => ((App)System.Windows.Application.Current).OpenOnboarding();
 
-        // Version (onglet À propos).
+        // Version.
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        PanelAbout.VersionText.Text = ver is null ? "Version" : $"Version {ver.Major}.{ver.Minor}.{ver.Build}";
+        PanelAide.VersionText.Text = ver is null ? "Version" : $"Version {ver.Major}.{ver.Minor}.{ver.Build}";
+
+        // Historique complet : page du dépôt, ouverte dans le navigateur.
+        PanelAide.HistoryButton.Click += (_, _) => SettingsPanels.ConnexionPanel.OpenUrl($"https://github.com/{UpdateService.Repository}/blob/main/docs/nouveautes.md");
 
         // Mise à jour : bouton en deux temps (dépôt public, aucun jeton).
-        PanelAbout.UpdateButton.Click += async (_, _) => await OnUpdateClickedAsync();
+        PanelAide.UpdateButton.Click += async (_, _) => await OnUpdateClickedAsync();
+
+        // Journal de diagnostic (V8-H2).
+        PanelAide.DiagLogBox.IsChecked = _config.DiagnosticsLogEnabled;
+        var diagLogPath = new DiagLogService().LogPath;
+        PanelAide.OpenDiagLogButton.IsEnabled = System.IO.File.Exists(diagLogPath);
+        PanelAide.OpenDiagLogButton.Click += (_, _) => OpenDiagLog(diagLogPath);
+        PanelAide.DiagLogBox.Checked += (_, _) =>
+        {
+            Persist();
+            // Première ligne écrite tout de suite : le fichier existe, « Ouvrir le journal » devient utilisable.
+            new DiagLogService().WriteNow("Journal activé");
+            PanelAide.OpenDiagLogButton.IsEnabled = System.IO.File.Exists(diagLogPath);
+        };
+        PanelAide.DiagLogBox.Unchecked += (_, _) => Persist();
+    }
+
+    /// <summary>Ouvre le journal de diagnostic avec l'application associée (V8-H2, sans crash si absente).</summary>
+    private static void OpenDiagLog(string path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch { /* pas d'application associée aux .log : on n'interrompt rien */ }
     }
 
     private void ShowUpdateStatus(string text)
     {
-        PanelAbout.UpdateStatus.Text = text;
-        PanelAbout.UpdateStatus.Visibility = Visibility.Visible;
+        PanelAide.UpdateStatus.Text = text;
+        PanelAide.UpdateStatus.Visibility = Visibility.Visible;
     }
 
     /// <summary>1er clic : cherche une version plus récente. 2e clic (si trouvée) : télécharge, vérifie
@@ -37,7 +61,7 @@ public partial class SettingsWindow
     {
         if (_updateBusy) return;
         _updateBusy = true;
-        PanelAbout.UpdateButton.IsEnabled = false;
+        PanelAide.UpdateButton.IsEnabled = false;
         try
         {
             ShowUpdateStatus(_pendingUpdate is null
@@ -57,8 +81,8 @@ public partial class SettingsWindow
                 _pendingUpdate = latest;
                 // Bouton mis en évidence et libellé explicite : au premier essai réel (2026-10-10), « Plume se fermera
                 // puis se relancera » a été compris comme « redémarre Plume toi-même » — rien n'était installé.
-                PanelAbout.UpdateButton.Content = $"Installer la version {latest.Version}";
-                PanelAbout.UpdateButton.Style = (Style)FindResource("PrimaryButton");
+                PanelAide.UpdateButton.Content = $"Installer la version {latest.Version}";
+                PanelAide.UpdateButton.Style = (Style)FindResource("PrimaryButton");
                 ShowUpdateStatus($"Version {latest.Version} disponible (tu as la {shown}). "
                                + "Clique sur le bouton ci-dessus pour l'installer : Plume la télécharge et redémarre toute seule.");
                 return;
@@ -79,7 +103,7 @@ public partial class SettingsWindow
         finally
         {
             _updateBusy = false;
-            PanelAbout.UpdateButton.IsEnabled = true;
+            PanelAide.UpdateButton.IsEnabled = true;
         }
     }
 }

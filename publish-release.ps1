@@ -1,6 +1,6 @@
 ﻿# publish-release.ps1 — Publie la version courante sur GitHub (Release + archive + empreinte).
 #
-# C'est ce que lit le bouton « Vérifier les mises à jour » de l'onglet À propos (Services/UpdateService.cs) :
+# C'est ce que lit le bouton « Vérifier les mises à jour » de l'onglet Aide (Services/UpdateService.cs) :
 # la dernière Release du dépôt, son archive « Plume-X.Y.Z.zip » et la ligne « sha256: … » de son texte.
 #
 # Étapes : lit <Version> du csproj → vérifie que le dépôt est propre et poussé → publish (Release,

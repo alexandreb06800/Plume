@@ -30,9 +30,12 @@ public partial class SettingsWindow
         PanelStyle.SaveStyleButton.Click += (_, _) => SaveStyle();
         PanelStyle.CancelStyleButton.Click += (_, _) => CancelStyleDraft();
         Closing += (_, _) => CommitStyleEdits(); // fermeture sans « Enregistrer le style » : rien n'est perdu
-        PanelStyle.StyleDeleteButton.Click += (_, _) => DeleteStyle();
+        PanelStyle.StyleDeleteButton.Click += (_, _) => AskDeleteStyle();
+        PanelStyle.DeleteConfirmButton.Click += (_, _) => DeleteStyle();
+        PanelStyle.DeleteKeepButton.Click += (_, _) => CloseDeleteConfirm();
+        PanelStyle.DeleteConfirm.KeyDown += (_, e) => { if (e.Key == Key.Escape) { CloseDeleteConfirm(); e.Handled = true; } };
+        PanelStyle.IsVisibleChanged += (_, _) => CloseDeleteConfirm();
         PanelStyle.StyleTempSlider.ValueChanged += (_, _) => PanelStyle.StyleTempValue.Text = PanelStyle.StyleTempSlider.Value.ToString("0.0");
-        PopulateModelCombo(PanelStyle.StyleModelBox); // choix du modèle par style (persisté au Save du style)
 
         // Réordonnancement par glisser-déposer : l'ordre de _styles = l'ordre du menu de la pastille.
         PanelStyle.StyleList.PreviewMouseLeftButtonDown += StyleList_PreviewMouseLeftButtonDown;
@@ -64,11 +67,11 @@ public partial class SettingsWindow
             || _editingStyle.WithVoice != withVoice
             || _editingStyle.ResultInWindow != (PanelStyle.StyleWindowBox.IsChecked == true)
             || Math.Abs(_editingStyle.Temperature - PanelStyle.StyleTempSlider.Value) > 0.001
-            || _editingStyle.Model != ModelComboId(PanelStyle.StyleModelBox.SelectedIndex);
+            || _editingStyle.Model != ChosenModel(PanelStyle.StyleModelBox);
         if (!changed) return;
 
         StyleService.ApplyEdit(_editingStyle, name, prompt, withVoice, PanelStyle.StyleWindowBox.IsChecked == true,
-            PanelStyle.StyleTempSlider.Value, ModelComboId(PanelStyle.StyleModelBox.SelectedIndex));
+            PanelStyle.StyleTempSlider.Value, ChosenModel(PanelStyle.StyleModelBox));
         RefreshStyleRow(_editingStyle);
         Persist();
     }
@@ -78,6 +81,7 @@ public partial class SettingsWindow
         // La sélection vient de changer mais les champs affichent encore l'ANCIEN style : dernier moment
         // pour sauver ses modifications avant que les champs soient réécrits ci-dessous.
         CommitStyleEdits();
+        CloseDeleteConfirm(); // la question portait sur l'ancien style
         if (PanelStyle.StyleList.SelectedItem is not StyleRow row) { _editingStyle = null; return; }
         _editingStyle = row.Style;
 
@@ -91,7 +95,7 @@ public partial class SettingsWindow
         PanelStyle.StyleWindowBox.IsChecked = row.Style.ResultInWindow;
         PanelStyle.StyleTempSlider.Value = row.Style.Temperature;
         PanelStyle.StyleTempValue.Text = row.Style.Temperature.ToString("0.0");
-        PanelStyle.StyleModelBox.SelectedIndex = ModelComboIndex(row.Style.Model);
+        ShowModel(PanelStyle.StyleModelBox, row.Style.Model); // liste refaite : le modèle personnalisé d'un style n'est proposé que pour lui
         PanelStyle.StyleFormError.Text = "";
 
         // Tous les styles sont supprimables SAUF « Commande vocale » (intégré protégé).
@@ -112,9 +116,12 @@ public partial class SettingsWindow
         PanelStyle.StyleWithVoiceBox.IsChecked = false;
         PanelStyle.StyleWithVoiceRow.Visibility = Visibility.Collapsed; // un nouveau style n'écoute jamais d'instruction dictée
         PanelStyle.StyleWindowBox.IsChecked = false;
-        PanelStyle.StyleModelBox.SelectedIndex = 0; // par défaut : modèle de nettoyage global
+        PanelStyle.StyleModelBox.SelectedIndex = 0; // par défaut : modèle de correction
         PanelStyle.CancelStyleButton.Visibility = Visibility.Visible;
         PanelStyle.StyleDeleteButton.Visibility = Visibility.Collapsed;
+        PanelStyle.UpdateLayout(); // la liste vient de s'allonger : placer la fiche avant de l'amener à l'écran
+        PanelStyle.StyleNameBox.Focus();
+        PanelStyle.StyleNameBox.BringIntoView(new Rect(0, -60, 1, 330)); // le nom et les instructions
     }
 
     private void SaveStyle()
@@ -127,7 +134,7 @@ public partial class SettingsWindow
             : null;
         var error = StyleService.ApplyEdit(_editingStyle, PanelStyle.StyleNameBox.Text, PanelStyle.StylePromptBox.Text,
             withVoice, PanelStyle.StyleWindowBox.IsChecked == true, PanelStyle.StyleTempSlider.Value,
-            ModelComboId(PanelStyle.StyleModelBox.SelectedIndex));
+            ChosenModel(PanelStyle.StyleModelBox));
         if (error is not null) { PanelStyle.StyleFormError.Text = error; return; }
 
         _draftStyle = null;
@@ -156,13 +163,35 @@ public partial class SettingsWindow
     private static bool IsProtected(SelectionStyle s)
         => s.IsBuiltIn && s.Id == StyleCatalog.CommandeVocaleId;
 
+    /// <summary>Demande la confirmation dans la fiche : la suppression est définitive (un style intégré ne
+    /// revient pas non plus). Le focus va sur « Garder ».</summary>
+    private void AskDeleteStyle()
+    {
+        if (_editingStyle is null || IsProtected(_editingStyle)) return;
+        var question = $"Supprimer « {_editingStyle.Name} » ?";
+        PanelStyle.DeleteConfirmTitle.Text = question;
+        System.Windows.Automation.AutomationProperties.SetHelpText(PanelStyle.DeleteKeepButton, question + " Ses instructions seront perdues.");
+        PanelStyle.StyleButtonsRow.Visibility = Visibility.Collapsed;
+        PanelStyle.DeleteConfirm.Visibility = Visibility.Visible;
+        PanelStyle.UpdateLayout(); // la boîte est plus haute que les boutons : la mesurer avant de la montrer en entier
+        PanelStyle.DeleteKeepButton.Focus();
+        PanelStyle.DeleteConfirm.BringIntoView();
+    }
+
+    /// <summary>Referme la confirmation sans rien supprimer (« Garder », Échap, autre style, autre onglet).</summary>
+    private void CloseDeleteConfirm()
+    {
+        if (PanelStyle.DeleteConfirm.Visibility != Visibility.Visible) return;
+        bool hadFocus = PanelStyle.DeleteConfirm.IsKeyboardFocusWithin;
+        PanelStyle.DeleteConfirm.Visibility = Visibility.Collapsed;
+        PanelStyle.StyleButtonsRow.Visibility = Visibility.Visible;
+        if (hadFocus) PanelStyle.StyleDeleteButton.Focus();
+    }
+
     private void DeleteStyle()
     {
         if (_editingStyle is null || IsProtected(_editingStyle)) return;
-        // Suppression définitive (un style intégré ne revient pas non plus) : « Non » par défaut, Entrée ou Échap ne supprime rien.
-        var answer = MessageBox.Show(this, $"Supprimer le style « {_editingStyle.Name} » ?\nSes instructions seront perdues.",
-            "Plume", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        CloseDeleteConfirm();
         var r = _styles.FirstOrDefault(x => x.Style.Id == _editingStyle.Id);
         if (r is not null) _styles.Remove(r);
         _editingStyle = null;

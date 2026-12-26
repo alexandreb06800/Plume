@@ -1,0 +1,153 @@
+<UserControl x:Class="Plume.Views.SettingsPanels.DicteePanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="Dictée" Style="{StaticResource PageTitle}"/>
+
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <!-- Raccourci de dictée -->
+                <StackPanel Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE765;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Raccourci de dictée"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Appuie pour parler, le texte s'insère au curseur"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" x:Name="DictationHotkeyButton" AutomationProperties.Name="{Binding Content, RelativeSource={RelativeSource Self}, StringFormat='Raccourci de dictée : {0}'}" Content="Aucun" MinWidth="180"
+                                HorizontalContentAlignment="Left" VerticalAlignment="Center" Style="{StaticResource SecondaryButton}"/>
+                    </Grid>
+                    <TextBlock x:Name="DictationHotkeyError" Style="{StaticResource InlineError}" Margin="42,4,0,0"/>
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Mode du raccourci -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE7C9;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Mode du raccourci"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Un appui pour démarrer, un autre pour arrêter ; ou maintenir les touches"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="ModeBox" AutomationProperties.Name="Mode du raccourci" MinWidth="200" VerticalAlignment="Center">
+                        <ComboBoxItem Content="Appui simple"/>
+                        <ComboBoxItem Content="Maintien enfoncé"/>
+                    </ComboBox>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Micro -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE720;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Micro"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Celui que Plume écoute"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="MicBox" AutomationProperties.Name="Micro" MinWidth="200" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Durée maximale d'écoute -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE823;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Durée maximale d'écoute"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Coupure automatique après ce délai"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="MaxDurationBox" AutomationProperties.Name="Durée maximale d'écoute" MinWidth="150" VerticalAlignment="Center">
+                        <ComboBoxItem Content="30 secondes"/>
+                        <ComboBoxItem Content="1 minute"/>
+                        <ComboBoxItem Content="2 minutes"/>
+                        <ComboBoxItem Content="5 minutes"/>
+                    </ComboBox>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Sons" Style="{StaticResource GroupLabel}"/>
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <!-- Activer/désactiver -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE995;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Sons de dictée"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Tops discrets au début et à la fin de l'écoute"/>
+                    </StackPanel>
+                    <CheckBox Grid.Column="2" x:Name="TickSoundsBox" AutomationProperties.Name="Sons de dictée" VerticalAlignment="Center"
+                              Style="{StaticResource ToggleSwitch}"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Son de début -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE768;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Son de début"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Joué quand le micro devient prêt"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="StartTickBox" IsEnabled="{Binding IsChecked, ElementName=TickSoundsBox}" AutomationProperties.Name="Son de début" MinWidth="150" VerticalAlignment="Center"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Son de fin -->
+                <Grid Margin="12,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE71A;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Son de fin"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Joué quand une dictée est insérée"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="EndTickBox" IsEnabled="{Binding IsChecked, ElementName=TickSoundsBox}" AutomationProperties.Name="Son de fin" MinWidth="150" VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -19,10 +19,10 @@
             <TextBlock x:Name="StepLabel" FontSize="13" Foreground="{DynamicResource SecondaryBrush}" Margin="0,4,0,0"/>
         </StackPanel>
 
-        <!-- Étape 1 : clé API Groq -->
+        <!-- Étape 1 : clé Groq -->
         <StackPanel x:Name="StepKey" Grid.Row="1" Margin="0,20,0,0">
             <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource InkBrush}"
-                       Text="Plume utilise Groq (gratuit) pour transcrire ta voix. Il te faut une clé API :"/>
+                       Text="Plume utilise Groq (gratuit) pour transcrire ta voix. Il te faut une clé Groq :"/>
             <TextBlock FontSize="13" Foreground="{DynamicResource SecondaryBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
                        Text="①  Crée un compte sur console.groq.com"/>
             <TextBlock FontSize="13" Foreground="{DynamicResource SecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
@@ -36,7 +36,7 @@
             <DockPanel Margin="0,16,0,0">
                 <Button x:Name="TestKeyButton" DockPanel.Dock="Right" Content="Tester la clé"
                         Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"/>
-                <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Clé API Groq" VerticalContentAlignment="Center"/>
+                <PasswordBox x:Name="KeyBox" AutomationProperties.Name="Clé Groq" VerticalContentAlignment="Center"/>
             </DockPanel>
             <TextBlock x:Name="KeyStatus" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                        Foreground="{DynamicResource SecondaryBrush}"/>

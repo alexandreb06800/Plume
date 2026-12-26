@@ -24,7 +24,7 @@ public partial class App : Application
     private ThemeService? _theme;
     private readonly List<BadgeWindow> _badges = new();
     private bool _displaySubscribed;
-    private bool? _badgesOnAllScreens; // réglage « Écrans » appliqué en dernier
+    private bool? _badgesOnAllScreens; // réglage « Écrans de la pastille » appliqué en dernier
     private bool _listening;
     // Minuteur simple clic vs double-clic : le menu des styles ne s'ouvre qu'après le délai système de
     // double-clic, laissant sa chance au 2e clic (démarrage de la dictée). Un seul minuteur pour toutes
@@ -130,21 +130,18 @@ public partial class App : Application
         _hotkeyService = new HotkeyService();
 
         _tray = new TrayIcon(
-            onToggleDictation: () => _controller?.ToggleDictation(targetAtEnd: true),
+            onStartDictation: () => _controller?.ToggleDictation(targetAtEnd: true),
+            onStopListening: () => _controller?.StopListening(),
+            isListening: () => _controller?.IsListening == true,
             onOpenSettings: OpenSettings,
             onQuit: Shutdown,
-            isStartupEnabled: StartupService.IsEnabled,
-            onSetStartup: enabled =>
-            {
-                StartupService.SetEnabled(enabled, Environment.ProcessPath ?? "");
-                _config!.StartWithWindows = enabled;
-                _settingsWindow?.RefreshStartup(enabled);
-                _configService!.Save(_config);
-            },
-            getLastText: () => _controller?.LastText);
+            getLastText: () => _controller?.LastText,
+            canRetry: () => _controller?.CanRetryDictation == true,
+            // Le menu de l'icône a pris le premier plan : viser l'application juste dessous.
+            onRetry: () => _ = _controller?.RetryLastDictation(AppWindowFinder.Current()));
 
         _controller = new DictationController(_configService, () => _config!, _tray, _hotkeyService);
-        _controller.OpenSettingsRequested += OpenSettings;
+        _controller.KeyRefused += groq => { OpenSettings(); _settingsWindow?.ShowKey(groq); };
         // Retour visuel unique de la dictée (V7) : la pastille reflète Idle/Listening/Processing.
         _controller.VisualChanged += v => Dispatcher.BeginInvoke(new Action(() => OnDictationVisual(v)));
         // Barres vertes animées selon le niveau vocal capté (pendant l'écoute uniquement, ignoré sinon).
@@ -207,15 +204,14 @@ public partial class App : Application
         }
 
         var win = new SettingsWindow(_configService!, _config!,
-                                     onSaved: cfg => { _config = cfg; RegisterHotkeys(); _theme?.Apply(cfg.ThemeMode); ApplyBadgeVisibility(); _tray?.RefreshStartup(cfg.StartWithWindows); },
-                                     getLastText: () => _controller?.LastText);
+                                     onSaved: cfg => { _config = cfg; RegisterHotkeys(); _theme?.Apply(cfg.ThemeMode); ApplyBadgeVisibility(); });
         win.Closed += (_, _) => _settingsWindow = null; // libère la référence à la fermeture
         _settingsWindow = win;
         win.Show();
         win.Activate();
     }
 
-    /// <summary>Ouvre l'assistant de prise en main (premier lancement sans clé, ou À propos →
+    /// <summary>Ouvre l'assistant de prise en main (premier lancement sans clé, ou Réglages → Aide →
     /// « Revoir la prise en main »). Fenêtre unique : un second appel ramène l'existante au premier plan.</summary>
     public void OpenOnboarding()
     {
@@ -299,7 +295,7 @@ public partial class App : Application
         if (_config is null) return;
         var connected = Win32Screens.All();
         var screens = connected;
-        // Réglage « Écrans » modifié : chaque pastille revient sur son écran. Sinon, une pastille glissée reste où elle est.
+        // Réglage « Écrans de la pastille » modifié : chaque pastille revient sur son écran. Sinon, une pastille glissée reste où elle est.
         bool screensSettingChanged = _badgesOnAllScreens is { } previous && previous != _config.BadgeOnAllScreens;
         _badgesOnAllScreens = _config.BadgeOnAllScreens;
         if (!_config.BadgeOnAllScreens)
@@ -441,9 +437,12 @@ public partial class App : Application
         if (_config is null || _controller is null) return;
         var (screen, anchor) = badge.CurrentPlacement();
         var menu = new StyleMenuWindow(_config.SelectionStyles, screen, anchor.X, anchor.Y,
-                                       hasLastText: !string.IsNullOrEmpty(_controller.LastText));
+                                       hasLastText: !string.IsNullOrEmpty(_controller.LastText), agentEnabled: _config.AgentEnabled,
+                                       canRetry: _controller.CanRetryDictation);
         menu.AgentChosen += () => _controller.StartAgent();       // assistant vocal (la dictée reste sur Ctrl+Espace)
         menu.CopyLastChosen += () => _tray?.CopyLast();
+        menu.RetryChosen += () => _ = _controller.RetryLastDictation(target);
+        menu.SettingsChosen += OpenSettings;
         menu.StyleChosen += style => _controller.ApplyStyle(style, target);
         menu.Closed += (_, _) => { if (_styleMenu == menu) _styleMenu = null; };
         _styleMenu = menu;

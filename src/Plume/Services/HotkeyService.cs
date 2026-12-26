@@ -57,14 +57,14 @@ public class HotkeyService : IDisposable
         return IntPtr.Zero;
     }
 
-    public void RegisterEscape()
+    public virtual void RegisterEscape()
     {
         // Échec silencieux assumé côté UX (Échap pris par une autre app : l'annulation passe par la pastille),
         // mais tracé en debug pour retrouver le cas dans un diagnostic « Échap ne marche pas ».
         if (!RegisterHotKey(_source.Handle, ESC_ID, MOD_NOREPEAT, 0x1B))
             System.Diagnostics.Debug.WriteLine("[Plume] RegisterHotKey(Échap) refusé : annulation par Échap indisponible.");
     }
-    public void UnregisterEscape() => UnregisterHotKey(_source.Handle, ESC_ID);
+    public virtual void UnregisterEscape() => UnregisterHotKey(_source.Handle, ESC_ID);
 
     /// <summary>(Ré)enregistre le raccourci de dictée. Renvoie un message FR si invalide/pris, sinon null.</summary>
     public string? RegisterDictationHotkey(HotkeyConfig hk)

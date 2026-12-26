@@ -15,12 +15,12 @@
 
 | Donnée | Quand | Destinataire |
 |---|---|---|
-| **Audio dicté** (WAV 16 kHz) | à chaque dictée / commande vocale / question à l'assistant | API Groq `/audio/transcriptions` (si clé Groq) — sinon OpenRouter |
+| **Audio dicté** (WAV 16 kHz) | à chaque dictée / commande vocale / question à l'assistant, et à chaque « Réessayer la dernière dictée » | API Groq `/audio/transcriptions` (si clé Groq) — sinon OpenRouter |
 | **Texte transcrit** | à chaque nettoyage | Groq `/chat/completions` (modèle « groq/… ») ou OpenRouter (autres modèles, ex. `openai/gpt-4o-mini` → relayé à OpenAI) |
 | **Texte sélectionné** | à chaque style appliqué sur une sélection (y c. le fil d'emails complet pour « Email pro ») | idem nettoyage |
 | **Questions + historique de conversation** (20 derniers tours) | à chaque tour de l'assistant vocal | idem nettoyage |
 | **Vocabulaire personnalisé** (noms de clients, jargon) | joint à chaque transcription (500 caractères au plus), à chaque style et à chaque question à l'assistant ; **pas** au nettoyage de la dictée simple | Groq et/ou OpenRouter |
-| **Vérification de mise à jour** (5.4.8) : aucun contenu dicté ; aucun jeton ni identifiant (dépôt public, lecture anonyme) ; seul l'appel à l'API GitHub, avec l'adresse IP du poste | **uniquement au clic** sur « Vérifier les mises à jour » (À propos) — jamais au démarrage | API GitHub (`api.github.com`, puis téléchargement de l'archive) |
+| **Vérification de mise à jour** (5.4.8) : aucun contenu dicté ; aucun jeton ni identifiant (dépôt public, lecture anonyme) ; seul l'appel à l'API GitHub, avec l'adresse IP du poste | **uniquement au clic** sur « Vérifier les mises à jour » (Réglages → Aide) — jamais au démarrage | API GitHub (`api.github.com`, puis téléchargement de l'archive) |
 | **Prompts des styles** (dont le référentiel du style « Email pro » : noms internes, clients, infra) | à chaque usage du style | idem nettoyage |
 | **Préchauffage réseau** : aucun contenu, seulement la clé API (en-tête) | au démarrage de Plume et à chaque début d'écoute | Groq `/models` et/ou OpenRouter `/key`, selon les modèles choisis |
 | **Vérification des modèles et test de clé** : aucun contenu, seulement la clé Groq | uniquement au clic (Réglages, prise en main) | Groq `/models` |
@@ -34,6 +34,10 @@ l'historique du presse-papiers Windows** (Win+V) et du presse-papiers cloud.
 **Stocké localement** : `%APPDATA%\Plume\config.json` (clés chiffrées, styles, vocabulaire),
 `usage-daily.json` (compteurs anonymes), `%LOCALAPPDATA%\Plume\diag.log` (opt-in, sans contenu dicté).
 Aucun audio n'est écrit sur disque : la capture vit en mémoire et est jetée après transcription.
+**Seule exception, toujours en mémoire** : si la transcription d'une dictée **échoue** (réseau, limite du
+fournisseur), son audio est gardé pour « Réessayer la dernière dictée ». Il est oublié dès que l'essai réussit, dès la
+dictée suivante, au bout de 10 minutes ou à la fermeture de Plume. Il n'est renvoyé que si tu le demandes, au même
+service de transcription. Styles avec voix et assistant : audio jeté dans tous les cas.
 
 ## 2. Ce que font les fournisseurs des données (faits vérifiés)
 
@@ -89,7 +93,7 @@ une restriction** en révèlent. C'est cette ligne qui guide les règles d'usage
 3. **Arbitrage tranché le 2026-07-17 (décision utilisateur)** : le nettoyage **reste sur
    `openai/gpt-4o-mini` via OpenRouter**, pour la qualité. L'absence de DPA signé côté OpenRouter
    self-serve est acceptée en connaissance de cause, les mesures 1, 2 et 4 s'appliquant en
-   compensation ; la bascule vers un modèle `groq/…` (Réglages → Général, deux clics, sans
+   compensation ; la bascule vers un modèle `groq/…` (Réglages → Connexion et IA, deux clics, sans
    réinstallation) reste la porte de sortie si la conformité devait primer un jour.
    Mise à jour du 2026-10-16 : la prise en main 100 % Groq propose désormais GPT-OSS 120B (Groq, modèle
    « Production ») ; gpt-4o-mini via OpenRouter reste un choix possible dans les Réglages.
@@ -104,7 +108,8 @@ une restriction** en révèlent. C'est cette ligne qui guide les règles d'usage
 > **Comment ça marche.** Quand tu dictes, ta voix est envoyée à un service de transcription (Groq,
 > serveurs aux États-Unis), puis le texte à un service de mise en propre. Ces services **ne conservent
 > pas** ton contenu par défaut et **ne s'en servent pas pour entraîner leurs modèles**. Plume ne garde
-> rien non plus : pas d'historique de tes dictées, ni sur ton PC, ni ailleurs.
+> rien non plus : pas d'historique de tes dictées, ni sur ton PC, ni ailleurs. Si une transcription échoue, l'audio
+> reste 10 minutes au plus en mémoire, jamais sur le disque, pour que tu puisses la relancer.
 >
 > **✅ Tu peux dicter sans te poser de question** : emails professionnels courants, comptes rendus,
 > messages Teams, tickets, textes internes — y compris avec des noms de clients ou de collègues.

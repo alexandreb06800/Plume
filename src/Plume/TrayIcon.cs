@@ -21,14 +21,14 @@ public class TrayIcon : IDisposable
     private const uint NIF_MESSAGE = 0x01, NIF_ICON = 0x02, NIF_TIP = 0x04, NIF_INFO = 0x10;
     private const uint NIIF_INFO = 0x01;
 
-    private const uint MF_STRING = 0x0000, MF_GRAYED = 0x0001, MF_CHECKED = 0x0008, MF_SEPARATOR = 0x0800;
+    private const uint MF_STRING = 0x0000, MF_GRAYED = 0x0001, MF_SEPARATOR = 0x0800;
     private const uint TPM_RIGHTBUTTON = 0x0002, TPM_RETURNCMD = 0x0100;
 
     private const uint IMAGE_ICON = 1, LR_LOADFROMFILE = 0x10;
     private static readonly IntPtr IDI_APPLICATION = new(32512);
 
     // Identifiants des entrées du menu contextuel.
-    private const int CMD_TOGGLE = 1, CMD_SETTINGS = 2, CMD_COPYLAST = 3, CMD_STARTUP = 4, CMD_QUIT = 5;
+    private const int CMD_TOGGLE = 1, CMD_SETTINGS = 2, CMD_COPYLAST = 3, CMD_QUIT = 4, CMD_RETRY = 5;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct NOTIFYICONDATA
@@ -92,25 +92,29 @@ public class TrayIcon : IDisposable
     private readonly HwndSource _source;
     private readonly IntPtr _hIcon;
     private readonly uint _taskbarCreatedMsg;
-    private readonly Action _onToggleDictation;
+    private readonly Action _onStartDictation;
+    private readonly Action _onStopListening;
+    private readonly Func<bool> _isListening;
     private readonly Action _onOpenSettings;
     private readonly Action _onQuit;
-    private readonly Action<bool> _onSetStartup;
     private readonly Func<string?> _getLastText;
-    private bool _startupChecked;
+    private readonly Func<bool> _canRetry;
+    private readonly Action _onRetry;
     private bool _disposed;
     private DispatcherTimer? _addRetryTimer; // l'icône n'a pas pu être ajoutée : nouveaux essais en cours
 
-    public TrayIcon(Action onToggleDictation, Action onOpenSettings, Action onQuit,
-                    Func<bool> isStartupEnabled, Action<bool> onSetStartup,
-                    Func<string?> getLastText)
+    public TrayIcon(Action onStartDictation, Action onStopListening, Func<bool> isListening,
+                    Action onOpenSettings, Action onQuit,
+                    Func<string?> getLastText, Func<bool> canRetry, Action onRetry)
     {
-        _onToggleDictation = onToggleDictation;
+        _onStartDictation = onStartDictation;
+        _onStopListening = onStopListening;
+        _isListening = isListening;
         _onOpenSettings = onOpenSettings;
         _onQuit = onQuit;
-        _onSetStartup = onSetStartup;
         _getLastText = getLastText;
-        _startupChecked = isStartupEnabled(); // état initial de la coche ; RefreshStartup la met à jour ensuite
+        _canRetry = canRetry;
+        _onRetry = onRetry;
 
         _source = new HwndSource(WindowParameters());
         _source.AddHook(WndProc);
@@ -214,12 +218,13 @@ public class TrayIcon : IDisposable
         if (menu == IntPtr.Zero) return;
         try
         {
-            AppendMenu(menu, MF_STRING, new IntPtr(CMD_TOGGLE), "Activer/Désactiver la dictée");
-            AppendMenu(menu, MF_STRING, new IntPtr(CMD_SETTINGS), "Paramètres");
-            // « Copier le dernier message » grisé tant qu'aucune dictée n'a été faite (même règle qu'avant).
+            if (_canRetry()) AppendMenu(menu, MF_STRING, new IntPtr(CMD_RETRY), "Réessayer la dernière dictée");
+            bool listening = _isListening();
+            AppendMenu(menu, MF_STRING, new IntPtr(CMD_TOGGLE), listening ? "Arrêter la dictée" : "Démarrer la dictée");
+            // « Copier le dernier texte » grisé tant qu'aucune dictée n'a été faite (même règle qu'avant).
             bool hasLast = !string.IsNullOrEmpty(_getLastText());
-            AppendMenu(menu, MF_STRING | (hasLast ? 0 : MF_GRAYED), new IntPtr(CMD_COPYLAST), "Copier le dernier message");
-            AppendMenu(menu, MF_STRING | (_startupChecked ? MF_CHECKED : 0), new IntPtr(CMD_STARTUP), "Démarrer avec Windows");
+            AppendMenu(menu, MF_STRING | (hasLast ? 0 : MF_GRAYED), new IntPtr(CMD_COPYLAST), "Copier le dernier texte");
+            AppendMenu(menu, MF_STRING, new IntPtr(CMD_SETTINGS), "Réglages");
             AppendMenu(menu, MF_SEPARATOR, IntPtr.Zero, null);
             AppendMenu(menu, MF_STRING, new IntPtr(CMD_QUIT), "Quitter");
 
@@ -230,13 +235,11 @@ public class TrayIcon : IDisposable
 
             switch (cmd)
             {
-                case CMD_TOGGLE: _onToggleDictation(); break;
+                // Ce que le menu annonçait : si l'écoute s'est coupée seule entre-temps, « Arrêter » n'en relance pas une.
+                case CMD_TOGGLE: if (listening) _onStopListening(); else _onStartDictation(); break;
                 case CMD_SETTINGS: _onOpenSettings(); break;
                 case CMD_COPYLAST: CopyLast(); break;
-                case CMD_STARTUP:
-                    _startupChecked = !_startupChecked;
-                    _onSetStartup(_startupChecked);
-                    break;
+                case CMD_RETRY: _onRetry(); break;
                 case CMD_QUIT: _onQuit(); break;
             }
         }
@@ -260,9 +263,6 @@ public class TrayIcon : IDisposable
         }
         ShowBalloon("Plume", copied ? "Copié ✓" : "Presse-papiers occupé par un autre programme : rien n'a été copié. Réessaie.");
     }
-
-    /// <summary>Reflète l'état « Démarrer avec Windows » dans le menu (sans redéclencher la sauvegarde).</summary>
-    public void RefreshStartup(bool enabled) => _startupChecked = enabled;
 
     public void ShowBalloon(string title, string message)
     {

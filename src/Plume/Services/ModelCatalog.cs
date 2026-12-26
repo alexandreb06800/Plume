@@ -2,6 +2,12 @@ using Plume.Models;
 
 namespace Plume.Services;
 
+/// <summary>Entrée d'une liste « Modèle IA » (assistant, styles). Id null = « Par défaut ». La liste affiche ToString.</summary>
+public sealed record ModelChoice(string? Id, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>
 /// Catalogue curaté de modèles recommandés (transcription + nettoyage).
 /// Prix et notes de fiabilité écrits à la main : zéro appel réseau.
@@ -78,6 +84,17 @@ public static class ModelCatalog
     /// <summary>Entrée correspondant à l'id, ou null si inconnu (= modèle personnalisé).</summary>
     public static ModelInfo? Find(string id)
         => Stt.Concat(Cleanup).FirstOrDefault(m => m.Id == id);
+
+    /// <summary>Choix de modèle de l'assistant ou d'un style : « Par défaut », le catalogue, puis le modèle enregistré
+    /// s'il est hors catalogue (ajouté à la main dans le fichier), pour ne pas l'oublier au prochain enregistrement.</summary>
+    public static IReadOnlyList<ModelChoice> Choices(string? saved)
+    {
+        var choices = new List<ModelChoice> { new(null, "Par défaut (modèle de correction)") };
+        choices.AddRange(Cleanup.Select(m => new ModelChoice(m.Id, m.DisplayName)));
+        if (!string.IsNullOrWhiteSpace(saved) && !choices.Any(c => c.Id == saved))
+            choices.Add(new(saved, saved + " (personnalisé)"));
+        return choices;
+    }
 
     /// <summary>Id à enregistrer pour une liste modifiable. L'élément choisi passe avant le texte : quand la liste
     /// signale un nouveau choix, son texte affiche encore l'ancien. Sans élément : nom ou id connu, sinon id

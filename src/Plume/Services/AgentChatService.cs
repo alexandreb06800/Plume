@@ -101,7 +101,7 @@ public class AgentChatService
         using var _ = resp; // libéré en fin de méthode, comme dans GroqModelsClient
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (resp.StatusCode == HttpStatusCode.Unauthorized)
-            throw new OpenRouterException("Clé invalide.", isUnauthorized: true);
+            throw OpenRouterException.InvalidKey(useGroq);
         if (!resp.IsSuccessStatusCode)
             throw new OpenRouterException(
                 $"Échec de la requête ({(int)resp.StatusCode}).{OpenRouterException.StatusHint((int)resp.StatusCode)}");

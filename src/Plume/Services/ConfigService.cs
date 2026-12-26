@@ -29,6 +29,9 @@ public class ConfigService
 
     public string ConfigPath => Path.Combine(_dir, "config.json");
 
+    /// <summary>Agrégats journaliers, à côté de config.json (voir <see cref="DailyUsageService"/>).</summary>
+    public string DailyUsagePath => Path.Combine(_dir, "usage-daily.json");
+
     /// <summary>Copie faite au dernier <see cref="Load"/> d'un config.json illisible (JSON cassé), sinon null.</summary>
     public string? RecoveryBackupPath { get; private set; }
 
@@ -54,7 +57,7 @@ public class ConfigService
                 (null, _) => "Clé OpenRouter illisible",
                 _ => "Clés Groq et OpenRouter illisibles"
             };
-            return noms is null ? null : noms + " sur ce PC : à ressaisir dans les paramètres.";
+            return noms is null ? null : noms + " sur ce PC : à ressaisir dans les Réglages (Connexion et IA).";
         }
     }
 
@@ -283,11 +286,11 @@ public class ConfigService
         bool cleanupOnGroq = cleanupModel.StartsWith(CleanupService.GroqPrefix, StringComparison.OrdinalIgnoreCase);
 
         if (!hasGroq && !hasOpenRouter)
-            return "Renseigne une clé API (Groq ou OpenRouter) dans les paramètres.";
+            return "Renseigne une clé API (Groq ou OpenRouter) dans les Réglages (Connexion et IA).";
         if (cleanupOnGroq && !hasGroq)
-            return "Le modèle choisi tourne sur Groq : renseigne ta clé Groq dans les paramètres.";
+            return "Le modèle choisi tourne sur Groq : renseigne ta clé Groq dans les Réglages (Connexion et IA).";
         if (!cleanupOnGroq && !hasOpenRouter)
-            return "Le modèle choisi passe par OpenRouter : renseigne ta clé OpenRouter dans les paramètres.";
+            return "Le modèle choisi passe par OpenRouter : renseigne ta clé OpenRouter dans les Réglages (Connexion et IA).";
         return null;
     }
 

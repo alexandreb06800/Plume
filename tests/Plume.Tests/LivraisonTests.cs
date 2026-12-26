@@ -21,9 +21,20 @@ public class LivraisonTests
             Regex.Match(Lire("publish-release.ps1"), @"\$repo = '([^']+)'").Groups[1].Value);
 
     [Fact]
-    public void APropos_CommenceParLaVersionCourante()
-        => Assert.Equal(Version, Regex.Match(Lire("src/Plume/Views/SettingsPanels/AProposPanel.xaml"),
+    public void Aide_CommenceParLaVersionCourante()
+        => Assert.Equal(Version, Regex.Match(Lire("src/Plume/Views/SettingsPanels/AidePanel.xaml"),
             "<Run Text=\"(\\d+\\.\\d+\\.\\d+)\"").Groups[1].Value);
+
+    [Fact]
+    public void Nouveautes_CommencentParLaVersionCourante()
+        => Assert.Equal(Version, Regex.Match(Lire("docs/nouveautes.md"), @"^## (\d+\.\d+\.\d+)\r?$",
+            RegexOptions.Multiline).Groups[1].Value);
+
+    [Fact]
+    public void Aide_MontreLesCinqDernieresVersions()
+        => Assert.Equal(
+            Regex.Matches(Lire("docs/nouveautes.md"), @"^## ([\d.]+)", RegexOptions.Multiline).Take(5).Select(m => m.Groups[1].Value),
+            Regex.Matches(Lire("src/Plume/Views/SettingsPanels/AidePanel.xaml"), "<Run Text=\"(\\d[\\d.]*)\"").Select(m => m.Groups[1].Value));
 
     [Fact]
     public void Roadmap_AnnonceLaVersionCourante()

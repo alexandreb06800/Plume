@@ -1,0 +1,268 @@
+<UserControl x:Class="Plume.Views.SettingsPanels.ConnexionPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:Plume.Converters">
+    <UserControl.Resources>
+        <conv:StarRatingConverter x:Key="Stars"/>
+
+        <!-- Textes d'un élément du menu de modèle : couleur propre, blanc quand la ligne est sélectionnée (fond violet) -->
+        <Style x:Key="ModelItemInk" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource OnVioletBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ModelItemSecondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource OnVioletBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ModelItemStar" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource StarBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ComboBoxItem}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource OnVioletBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ModelComboItem" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+        </Style>
+
+        <!-- Élément du menu déroulant de modèle : nom + (prix · coût) + étoiles -->
+        <DataTemplate x:Key="ModelItemTemplate">
+            <Grid Margin="2,3" Width="300">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="Medium"
+                               Style="{StaticResource ModelItemInk}"/>
+                    <TextBlock FontSize="11" Style="{StaticResource ModelItemSecondary}" Margin="0,1,0,0">
+                        <Run Text="{Binding PriceLabel, Mode=OneWay}"/>
+                        <Run Text=" · "/>
+                        <Run Text="{Binding CostPerDictationLabel, Mode=OneWay}"/>
+                    </TextBlock>
+                </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="12"
+                           Style="{StaticResource ModelItemStar}"
+                           Text="{Binding Reliability, Converter={StaticResource Stars}}"/>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="Connexion et IA" Style="{StaticResource PageTitle}"/>
+
+        <TextBlock Text="Clés et modèles" Style="{StaticResource GroupLabel}" Margin="2,0,0,7"/>
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <!-- Clé Groq -->
+                <StackPanel x:Name="GroqKeyRow" Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE72E;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Clé Groq"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}">
+                                <Run Text="Transcription rapide et gratuite (recommandé) :"/>
+                                <Hyperlink Click="OpenGroqKeysLink" Foreground="{DynamicResource VioletTextBrush}">console.groq.com/keys</Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <!-- État « configurée » : indication + Modifier -->
+                        <StackPanel Grid.Column="2" x:Name="GroqKeySetPanel" Orientation="Horizontal"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="Clé configurée ✓" Foreground="{DynamicResource GreenTextBrush}"
+                                       FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button x:Name="GroqKeyEditButton" AutomationProperties.Name="Modifier la clé Groq" Content="Modifier" Style="{StaticResource SecondaryButton}"/>
+                        </StackPanel>
+
+                        <!-- État « édition » : saisie + Annuler -->
+                        <Grid Grid.Column="2" x:Name="GroqKeyEditPanel" MinWidth="230" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox Grid.Column="0" x:Name="GroqKeyBox" AutomationProperties.Name="Clé Groq" VerticalContentAlignment="Center" MinHeight="28"/>
+                            <Button Grid.Column="1" x:Name="GroqKeyCancelButton" Content="Annuler" Focusable="False" Margin="8,0,0,0"
+                                    Visibility="Collapsed" Style="{StaticResource SecondaryButton}"/>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Clé OpenRouter -->
+                <StackPanel x:Name="ApiKeyRow" Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE72E;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Clé OpenRouter"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}">
+                                <Run Text="Correction du texte, et transcription si tu n'as pas de clé Groq :"/>
+                                <Hyperlink Click="OpenOpenRouterKeysLink" Foreground="{DynamicResource VioletTextBrush}">openrouter.ai/keys</Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" x:Name="ApiKeySetPanel" Orientation="Horizontal"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="Clé configurée ✓" Foreground="{DynamicResource GreenTextBrush}"
+                                       FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button x:Name="ApiKeyEditButton" AutomationProperties.Name="Modifier la clé OpenRouter" Content="Modifier" Style="{StaticResource SecondaryButton}"/>
+                        </StackPanel>
+
+                        <Grid Grid.Column="2" x:Name="ApiKeyEditPanel" MinWidth="230" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox Grid.Column="0" x:Name="ApiKeyBox" AutomationProperties.Name="Clé OpenRouter" VerticalContentAlignment="Center" MinHeight="28"/>
+                            <Button Grid.Column="1" x:Name="ApiKeyCancelButton" Content="Annuler" Focusable="False" Margin="8,0,0,0"
+                                    Visibility="Collapsed" Style="{StaticResource SecondaryButton}"/>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Modèle de transcription -->
+                <Grid Margin="12,10" Background="Transparent" PreviewMouseLeftButtonUp="SttRow_Click">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE753;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Modèle de transcription"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Convertit la voix en texte"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="SttCombo" AutomationProperties.Name="Modèle de transcription" IsEditable="True" MinWidth="200"
+                              VerticalAlignment="Center" TextSearch.TextPath="DisplayName"
+                              ItemTemplate="{StaticResource ModelItemTemplate}"
+                              ItemContainerStyle="{StaticResource ModelComboItem}"/>
+                </Grid>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Modèle de correction -->
+                <Grid Margin="12,10" Background="Transparent" PreviewMouseLeftButtonUp="CleanupRow_Click">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource IconBox}">
+                        <TextBlock Style="{StaticResource RowIcon}" Text="&#xE753;"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Modèle de correction"/>
+                        <TextBlock Style="{StaticResource RowSubtitle}" Text="Corrige et met en forme le texte"/>
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" x:Name="CleanupCombo" AutomationProperties.Name="Modèle de correction" IsEditable="True" MinWidth="200"
+                              VerticalAlignment="Center" TextSearch.TextPath="DisplayName"
+                              ItemTemplate="{StaticResource ModelItemTemplate}"
+                              ItemContainerStyle="{StaticResource ModelComboItem}"/>
+                </Grid>
+                <!-- Clé manquante pour le modèle choisi : demandée ici, au moment du choix. -->
+                <TextBlock x:Name="CleanupKeyHint" Visibility="Collapsed" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource ErrorBrush}" Margin="54,-4,12,10"/>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Vérifier les modèles -->
+                <StackPanel Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE72C;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Vérifier les modèles"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Modèle retiré ou plus récent chez Groq : dictée, assistant et styles"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" x:Name="CheckUpdatesButton" AutomationProperties.Name="Vérifier les modèles" Style="{StaticResource SecondaryButton}"
+                                VerticalAlignment="Center"
+                                Content="Vérifier"/>
+                    </Grid>
+                    <TextBlock x:Name="UpdatesStatus" FontSize="12" Margin="42,8,0,0"
+                               Foreground="{DynamicResource SecondaryBrush}"
+                               TextWrapping="Wrap" Visibility="Collapsed"/>
+                    <StackPanel x:Name="UpdatesPanel" Margin="40,2,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Correction du texte dicté" Style="{StaticResource GroupLabel}"/>
+        <Border Style="{StaticResource GroupBorder}">
+            <StackPanel>
+                <!-- Instructions de correction (prompt de la dictée) -->
+                <StackPanel Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE70F;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Instructions de correction"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="Ce que Plume demande à l'IA pour corriger et mettre en forme le texte dicté"/>
+                        </StackPanel>
+                    </Grid>
+                    <TextBox x:Name="DictationPromptBox" AutomationProperties.Name="Instructions de correction" Style="{StaticResource FieldTextBox}"
+                             AcceptsReturn="True" TextWrapping="Wrap" Height="140"
+                             VerticalScrollBarVisibility="Auto" Margin="42,8,0,0"/>
+                    <Button x:Name="DictationResetButton" Content="Rétablir le texte d'origine"
+                            HorizontalAlignment="Left" Margin="42,6,0,0" Style="{StaticResource SecondaryButton}"/>
+                </StackPanel>
+                <Border Height="1" Background="{DynamicResource HairlineBrush}" Margin="54,0,0,0"/>
+
+                <!-- Créativité de la correction -->
+                <StackPanel Margin="12,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource IconBox}">
+                            <TextBlock Style="{StaticResource RowIcon}" Text="&#xE790;"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Créativité de la correction"/>
+                            <TextBlock Style="{StaticResource RowSubtitle}" Text="0 = fidèle, 1 = plus libre"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" x:Name="DictationTempValue" Text="0,2" FontSize="12"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource SecondaryBrush}"/>
+                    </Grid>
+                    <Slider x:Name="DictationTempSlider" AutomationProperties.Name="Créativité de la correction" Minimum="0" Maximum="1" Value="0.2" Margin="42,6,0,0"
+                            TickFrequency="0.1" IsSnapToTickEnabled="True" SmallChange="0.1" LargeChange="0.2"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

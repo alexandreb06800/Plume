@@ -43,7 +43,7 @@ public static class GroqModelsClient
         using (resp)
         {
             if (resp.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-                throw new OpenRouterException("Clé Groq invalide.", isUnauthorized: true);
+                throw OpenRouterException.InvalidKey(groq: true);
             if (!resp.IsSuccessStatusCode)
                 throw new OpenRouterException($"Groq a répondu {(int)resp.StatusCode}.");
 

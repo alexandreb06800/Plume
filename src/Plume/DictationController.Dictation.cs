@@ -11,7 +11,7 @@ public partial class DictationController
         if (_state != State.Listening) return;
         // Micro encore en cours d'ouverture (2e appui très rapide) : reporter le traitement à OnMicOpened,
         // _audio n'est pas encore prête à être arrêtée (accès concurrent avec le thread d'ouverture).
-        if (_micOpening) { _stopRequestedDuringOpen = true; return; }
+        if (_micOpening) { _stopRequestedDuringOpen = true; ExplainSlowMic(); return; }
         _releaseTimer?.Stop(); // fin de l'écoute : plus besoin de surveiller le relâchement
         _state = State.Working;
         // Échap reste actif pendant le traitement : permet d'annuler la transcription/nettoyage en cours.
@@ -20,11 +20,7 @@ public partial class DictationController
         if (wav.Length == 0)
         {
             _hotkey.UnregisterEscape();
-            if (_mode == Mode.Command && _commandSelection is not null)
-            {
-                _selection.RestoreClipboard(_commandSelection);
-                _commandSelection = null;
-            }
+            _commandSelection = null;
             _activeStyle = null;
             _state = State.Idle;
             // Silence sur une vraie durée = micro coupé ou mauvais périphérique : le dire. Un appui bref ou
@@ -34,7 +30,7 @@ public partial class DictationController
             else SetVisual(DictationVisual.Idle);
             return;
         }
-        if (_micLost) _tray.ShowBalloon("Plume", "Micro déconnecté : Plume transcrit ce qui a été capté.");
+        if (_micLost) _notify("Plume", "Micro déconnecté : Plume transcrit ce qui a été capté.");
 
         if (_mode == Mode.Agent) { await ProcessAgent(wav); return; }
         if (_mode == Mode.Command) { await ProcessCommand(wav); return; }
@@ -44,9 +40,37 @@ public partial class DictationController
     /// <summary>Collage échoué : dit pourquoi et où récupérer le texte (LastText).</summary>
     private void ReportPasteFailure(PasteResult result)
         => ReportError(InsertionService.FailureReason(result)
-                     + " Récupère-le via « Copier le dernier message » (menu de la pastille ou de l'icône Plume).");
+                     + " Récupère-le via « Copier le dernier texte » (menu de la pastille ou de l'icône Plume).");
 
-    private async Task ProcessDictation(byte[] wav)
+    /// <summary>« Réessayer la dernière dictée » : renvoie l'audio gardé après un échec de transcription. Le texte ira
+    /// dans <paramref name="target"/>, la fenêtre active au moment du choix (aucune : celle active à la fin).
+    /// Si l'essai échoue ou est annulé (Échap), l'audio reste disponible jusqu'à son échéance.</summary>
+    public async Task RetryLastDictation(IntPtr target)
+    {
+        if (_state != State.Idle) return;
+        if (_failed.Wav is not { } wav)
+        {
+            ReportError("L'audio de la dernière dictée n'est plus gardé : dicte de nouveau."); // échéance passée, menu ouvert
+            return;
+        }
+        var cfg = _getConfig();
+        if (_configService.MissingKeyMessage(cfg, cfg.CleanupModel) is string keyErr) { ReportError(keyErr); return; }
+
+        _sessionId++; // un micro encore en cours d'ouverture (dictée annulée) se refermera sans toucher à cet essai
+        _mode = Mode.Dictation;
+        _activeStyle = null;
+        _targetWindow = target;
+        _targetAtEnd = target == IntPtr.Zero;
+        _hotkey.RegisterEscape();
+        _state = State.Working;
+        await ProcessDictation(wav, retry: true);
+    }
+
+    /// <summary>Message d'échec, suivi du moyen de renvoyer la dictée si son audio est gardé.</summary>
+    private string WithRetryHint(string message) => _failed.Wav is null ? message
+        : message + " « Réessayer la dernière dictée » est dans le menu de Plume.";
+
+    internal async Task ProcessDictation(byte[] wav, bool retry = false)
     {
         int session = _sessionId; // ce flux continue la session en cours ; Cancel() l'invalidera
         var cfg = _getConfig();
@@ -58,7 +82,15 @@ public partial class DictationController
         {
             SetVisual(DictationVisual.Processing);
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var raw = await _stt.TranscribeAsync(wav, cfg.SttModel, apiKey, groqKey, cfg.Vocabulary, cts.Token, TranscriptionService.TimeoutFor(wav.Length));
+            string raw;
+            try { raw = await _stt.TranscribeAsync(wav, cfg.SttModel, apiKey, groqKey, cfg.Vocabulary, cts.Token, TranscriptionService.TimeoutFor(wav.Length)); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Nouvel essai raté : ne pas regarder l'audio, son échéance de 10 minutes court depuis la dictée.
+                if (!retry && session == _sessionId) _failed.Keep(wav);
+                throw;
+            }
+            if (session == _sessionId) _failed.Forget(); // transcrit : l'audio ne sert plus
             var voie = string.IsNullOrWhiteSpace(groqKey) ? "OpenRouter" : "Groq direct";
             LogTiming($"Transcription : {sw.ElapsedMilliseconds} ms ({wav.Length / 1024} Ko, {voie}, {cfg.SttModel})");
             _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Transcription", $"{sw.ElapsedMilliseconds} ms ({voie}, {cfg.SttModel})");
@@ -79,12 +111,12 @@ public partial class DictationController
             {
                 finalText = raw;
                 cleanupError = ex;
-                _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Nettoyage — erreur", $"{ex.GetType().Name} : {ex.Message}");
+                _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Correction — erreur", $"{ex.GetType().Name} : {ex.Message}");
             }
             var voieClean = cfg.CleanupModel.StartsWith(CleanupService.GroqPrefix, StringComparison.OrdinalIgnoreCase)
                 ? "Groq direct" : "OpenRouter";
-            LogTiming($"Nettoyage : {sw.ElapsedMilliseconds} ms ({voieClean}, {cfg.CleanupModel})");
-            _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Nettoyage", $"{sw.ElapsedMilliseconds} ms ({voieClean}, {cfg.CleanupModel})");
+            LogTiming($"Correction : {sw.ElapsedMilliseconds} ms ({voieClean}, {cfg.CleanupModel})");
+            _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Correction", $"{sw.ElapsedMilliseconds} ms ({voieClean}, {cfg.CleanupModel})");
 
             // Espaces parasites en fin de ligne (listes mises en forme par le nettoyage).
             finalText = ReplacementService.TrimLineEnds(finalText);
@@ -114,7 +146,7 @@ public partial class DictationController
                 if (cleanupError is not null)
                 {
                     ReportError(OpenRouterException.RawTextFallbackMessage(cleanupError));
-                    if (cleanupError.IsUnauthorized) OpenSettingsRequested?.Invoke();
+                    if (cleanupError.IsUnauthorized) KeyRefused?.Invoke(cleanupError.IsGroqKey);
                 }
 
                 // Statistiques : compteurs cumulés en mémoire (thread UI), écritures disque en tâche de fond
@@ -128,7 +160,7 @@ public partial class DictationController
                 {
                     try { _configService.Save(cfg); } catch { /* jamais de crash sur l'écriture des stats */ }
                     // Agrégat journalier (fichier séparé, jamais lu au démarrage)
-                    DailyUsageService.RecordDictation(today, words);
+                    DailyUsageService.RecordDictation(today, words, _configService.DailyUsagePath);
                 });
             }
             else
@@ -142,13 +174,13 @@ public partial class DictationController
         catch (OperationCanceledException) { SetVisual(DictationVisual.Idle); }
         catch (OpenRouterException ex)
         {
-            ReportError(ex.Message);
-            if (ex.IsUnauthorized) OpenSettingsRequested?.Invoke();
+            ReportError(WithRetryHint(ex.Message));
+            if (ex.IsUnauthorized) KeyRefused?.Invoke(ex.IsGroqKey);
             _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Dictée — erreur", $"{ex.GetType().Name} : {ex.Message}");
         }
         catch (Exception ex)
         {
-            ReportError("Une erreur est survenue, réessaie.");
+            ReportError(WithRetryHint("Une erreur est survenue, réessaie."));
             _ = _diagLog.Log(cfg.DiagnosticsLogEnabled, "Dictée — erreur", $"{ex.GetType().Name} : {ex.Message}");
         }
         finally

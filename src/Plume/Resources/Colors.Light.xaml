@@ -11,7 +11,7 @@
     <Color x:Key="HairlineColor">#17000000</Color>
     <!-- Contour des champs de saisie, et piste d'un interrupteur activé : 3:1 au moins. -->
     <Color x:Key="FieldBorderColor">#FF8E8E93</Color>
-    <Color x:Key="SwitchOnColor">#FF2A9D48</Color>
+    <Color x:Key="SwitchOnColor">#FF7654FC</Color>
     <Color x:Key="HoverColor">#11000000</Color>
     <Color x:Key="VioletColor">#FF7654FC</Color>
     <Color x:Key="VioletHoverColor">#FF6B4DEB</Color>
@@ -19,6 +19,9 @@
     <Color x:Key="VioletTextColor">#FF6B4DEB</Color>
     <Color x:Key="GreenTextColor">#FF1B7A34</Color>
     <Color x:Key="OnVioletColor">#FFFFFFFF</Color>
+    <!-- Bouton qui supprime pour de bon (texte OnViolet, blanc) : 4,5:1 au moins. -->
+    <Color x:Key="DangerColor">#FFC0392B</Color>
+    <Color x:Key="DangerHoverColor">#FFA93226</Color>
     <Color x:Key="StarColor">#FFB26B00</Color>
     <Color x:Key="GreenColor">#FF34C759</Color>
     <Color x:Key="ErrorColor">#FFC0392B</Color>
@@ -29,10 +32,11 @@
     <Color x:Key="CaptionColor">#FFF7F7FA</Color>
 
     <!-- Pastille flottante : fond des glyphes écoute/traitement (sombre par design, identique aux 2 thèmes),
-         glyphe stop au survol, halo bleu du traitement (le halo vert réutilise GreenColor). -->
+         glyphe stop au survol (les halos réutilisent GreenColor et VioletColor), et zone cliquable
+         invisible : alpha 1/255, car Windows laisse passer les clics là où l'alpha est nul. -->
     <Color x:Key="BadgeOverlayColor">#E6141519</Color>
     <Color x:Key="BadgeStopColor">#FFFFFFFF</Color>
-    <Color x:Key="HaloBusyColor">#FF4F8DFF</Color>
+    <Color x:Key="BadgeHitColor">#01000000</Color>
     <Color x:Key="BadgeErrorColor">#FFFF453A</Color>
 
     <!-- Brushes définis dans le dico de thème : l'échange clair/sombre remplace ces instances,
@@ -53,6 +57,8 @@
     <SolidColorBrush x:Key="VioletTextBrush" Color="{StaticResource VioletTextColor}"/>
     <SolidColorBrush x:Key="GreenTextBrush" Color="{StaticResource GreenTextColor}"/>
     <SolidColorBrush x:Key="OnVioletBrush" Color="{StaticResource OnVioletColor}"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}"/>
+    <SolidColorBrush x:Key="DangerHoverBrush" Color="{StaticResource DangerHoverColor}"/>
     <SolidColorBrush x:Key="StarBrush" Color="{StaticResource StarColor}"/>
     <SolidColorBrush x:Key="GreenBrush" Color="{StaticResource GreenColor}"/>
     <SolidColorBrush x:Key="ErrorBrush" Color="{StaticResource ErrorColor}"/>
@@ -61,6 +67,7 @@
     <SolidColorBrush x:Key="IconBoxBrush" Color="{StaticResource IconBoxColor}"/>
     <SolidColorBrush x:Key="NavSelectedBrush" Color="{StaticResource NavSelectedColor}"/>
     <SolidColorBrush x:Key="BadgeOverlayBrush" Color="{StaticResource BadgeOverlayColor}"/>
+    <SolidColorBrush x:Key="BadgeHitBrush" Color="{StaticResource BadgeHitColor}"/>
     <SolidColorBrush x:Key="BadgeStopBrush" Color="{StaticResource BadgeStopColor}"/>
     <SolidColorBrush x:Key="BadgeErrorBrush" Color="{StaticResource BadgeErrorColor}"/>
 </ResourceDictionary>

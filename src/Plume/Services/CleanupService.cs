@@ -103,7 +103,7 @@ public class CleanupService
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             // Annulation déclenchée par notre délai (et non par l'utilisateur via Échap).
-            throw new OpenRouterException("Délai de nettoyage dépassé.");
+            throw new OpenRouterException("Délai de correction dépassé.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -113,10 +113,10 @@ public class CleanupService
         using var _ = resp; // libéré en fin de méthode, comme dans GroqModelsClient
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (resp.StatusCode == HttpStatusCode.Unauthorized)
-            throw new OpenRouterException("Clé de nettoyage invalide.", isUnauthorized: true);
+            throw OpenRouterException.InvalidKey(useGroq);
         if (!resp.IsSuccessStatusCode)
             throw new OpenRouterException(
-                $"Échec du nettoyage ({(int)resp.StatusCode}).{OpenRouterException.StatusHint((int)resp.StatusCode)}");
+                $"Échec de la correction ({(int)resp.StatusCode}).{OpenRouterException.StatusHint((int)resp.StatusCode)}");
 
         try
         {
@@ -124,7 +124,7 @@ public class CleanupService
             if (!string.IsNullOrWhiteSpace(content)) return content;
         }
         catch (Exception ex) when (ex is not OpenRouterException) { /* tombe dans l'erreur ci-dessous */ }
-        throw new OpenRouterException("Réponse de nettoyage inattendue.");
+        throw new OpenRouterException("Réponse de correction inattendue.");
     }
 
     /// <summary>Extrait le texte d'une réponse /chat/completions, réflexion retirée. Partagé avec l'assistant.

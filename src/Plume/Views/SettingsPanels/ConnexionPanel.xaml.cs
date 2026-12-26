@@ -3,15 +3,12 @@ using System.Windows.Input;
 
 namespace Plume.Views.SettingsPanels;
 
-/// <summary>Onglet « Général » des Réglages : dictée, sons, diagnostic, assistant vocal, modèles &amp; connexion,
-/// apparence &amp; système. La logique d'état (auto-enregistrement) vit dans <see cref="SettingsWindow"/>
-/// (voir SettingsWindow.General.cs), qui référence les éléments nommés ici via le champ généré
-/// <c>PanelGeneral</c> (modificateur par défaut <c>internal</c>, même assembly). Seuls les deux gestionnaires
-/// liés en XAML (clic sur la ligne du combo) doivent vivre ici : WPF les résout contre la classe du fichier
-/// XAML qui les déclare.</summary>
-public partial class GeneralPanel : UserControl
+/// <summary>Onglet « Connexion et IA » : clés, modèles, instructions et créativité de la correction. La logique vit dans
+/// SettingsWindow.Connexion.cs ; seuls les gestionnaires liés en XAML sont ici, car WPF les résout contre la classe
+/// du fichier XAML qui les déclare.</summary>
+public partial class ConnexionPanel : UserControl
 {
-    public GeneralPanel()
+    public ConnexionPanel()
     {
         InitializeComponent();
     }
@@ -28,7 +25,7 @@ public partial class GeneralPanel : UserControl
     private void CleanupRow_Click(object sender, MouseButtonEventArgs e) => OpenComboOnRowClick(CleanupCombo, e);
 
     /// <summary>Ouvre une URL dans le navigateur par défaut. Jamais de crash (navigateur absent).</summary>
-    private static void OpenUrl(string url)
+    internal static void OpenUrl(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
         catch { /* pas de navigateur configuré : on n'interrompt rien */ }

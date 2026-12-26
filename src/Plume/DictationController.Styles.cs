@@ -27,7 +27,7 @@ public partial class DictationController
     }
 
     /// <summary>Mode « Commande vocale » (V4-B) : transcrit l'instruction, l'applique à la sélection capturée
-    /// via le LLM, puis remplace la sélection. Restaure toujours le presse-papiers. Ne crashe jamais.</summary>
+    /// via le LLM, puis remplace la sélection. Ne crashe jamais.</summary>
     private async Task ProcessCommand(byte[] wav)
     {
         var sel = _commandSelection;
@@ -45,7 +45,6 @@ public partial class DictationController
             var instruction = await _stt.TranscribeAsync(wav, cfg.SttModel, apiKey, groqKey, cfg.Vocabulary, cts.Token, TranscriptionService.TimeoutFor(wav.Length));
             if (string.IsNullOrWhiteSpace(instruction))
             {
-                if (sel is not null) _selection.RestoreClipboard(sel);
                 ReportError(NothingHeard);
                 return;
             }
@@ -63,42 +62,24 @@ public partial class DictationController
             if (style.ResultInWindow)
             {
                 // Mode fenêtre : le document et la sélection ne sont jamais touchés.
-                if (sel is not null) _selection.RestoreClipboard(sel);
                 ShowStyleResult(instruction, result);
-            }
-            else if (hasSelection)
-            {
-                // Remplace la sélection par le résultat, puis restaure le presse-papiers initial.
-                var pasted = _insertion.PasteAndRestore(
-                    CleanupService.KeepOuterWhitespace(sel!.Text!, result), _targetWindow, sel.Original);
-                if (pasted != PasteResult.Pasted)
-                {
-                    _selection.RestoreClipboard(sel);
-                    ReportPasteFailure(pasted);
-                }
             }
             else
             {
-                // Rien n'était sélectionné : insérer au curseur (non destructif).
-                var pasted = _insertion.PasteAndRestore(result, _targetWindow, sel?.Original);
-                if (pasted != PasteResult.Pasted)
-                {
-                    // Échec du collage : restaurer le presse-papiers d'origine (sinon il garde le sentinel de capture).
-                    if (sel is not null) _selection.RestoreClipboard(sel);
-                    ReportPasteFailure(pasted);
-                }
+                // Remplace la sélection ; si rien n'était sélectionné, insère au curseur (non destructif).
+                var text = hasSelection ? CleanupService.KeepOuterWhitespace(sel!.Text!, result) : result;
+                var pasted = _insertion.Paste(text, _targetWindow);
+                if (pasted != PasteResult.Pasted) ReportPasteFailure(pasted);
             }
         }
-        catch (OperationCanceledException) { if (sel is not null) _selection.RestoreClipboard(sel); SetVisual(DictationVisual.Idle); }
+        catch (OperationCanceledException) { SetVisual(DictationVisual.Idle); }
         catch (OpenRouterException ex)
         {
-            if (sel is not null) _selection.RestoreClipboard(sel);
             ReportError(ex.Message);
-            if (ex.IsUnauthorized) OpenSettingsRequested?.Invoke();
+            if (ex.IsUnauthorized) KeyRefused?.Invoke(ex.IsGroqKey);
         }
         catch
         {
-            if (sel is not null) _selection.RestoreClipboard(sel);
             ReportError("Une erreur est survenue, réessaie.");
         }
         finally
@@ -128,7 +109,7 @@ public partial class DictationController
 
     /// <summary>Applique un style du menu à la sélection courante. WithVoice=false → applique le prompt figé
     /// (sélection requise) ; WithVoice=true → écoute une instruction avant d'appliquer (sélection optionnelle).
-    /// Exclusif de la dictée. Ne crashe jamais ; restaure toujours le presse-papiers.</summary>
+    /// Exclusif de la dictée. Ne crashe jamais.</summary>
     /// <summary>targetWindow, si renseignée (menu de la pastille : mémorisée au clic sur la pastille, avant
     /// l'activation du menu), fixe la fenêtre cible au lieu d'un GetForegroundWindow tardif qui renverrait
     /// le menu lui-même (fenêtre à activation désactivée mise à part).</summary>
@@ -165,6 +146,13 @@ public partial class DictationController
             _targetWindow = targetWindow != IntPtr.Zero ? targetWindow : GetForegroundWindow();
             SetVisual(DictationVisual.Processing); // « Application… »
 
+            // Fenêtre administrateur : Windows jette notre Ctrl+C sans erreur, on conclurait « Aucun texte sélectionné ».
+            if (_insertion.IsBlockedByElevation(_targetWindow))
+            {
+                ReportError("Windows interdit à Plume de lire une fenêtre ouverte en administrateur : style non appliqué.");
+                return;
+            }
+
             // Redonne le focus à la fenêtre cible avant la capture (Ctrl+C synthétique) : sans ça, la capture
             // peut viser la mauvaise fenêtre si le focus a bougé entre le clic sur la pastille et ici (menu activé).
             // Cible injoignable : s'arrêter, sinon on copierait la sélection d'une autre fenêtre.
@@ -183,7 +171,6 @@ public partial class DictationController
             }
             if (string.IsNullOrWhiteSpace(sel.Text))
             {
-                _selection.RestoreClipboard(sel);
                 // Annulé (Échap) pendant la capture : Cancel() a déjà tout remis au repos, ne rien signaler.
                 if (session == _sessionId) ReportError("Aucun texte sélectionné : sélectionne le texte, puis relance le style.");
                 return;
@@ -201,35 +188,25 @@ public partial class DictationController
                 if (style.ResultInWindow)
                 {
                     // Mode fenêtre : le document et la sélection ne sont jamais touchés.
-                    _selection.RestoreClipboard(sel);
                     ShowStyleResult(style.Name, result);
                 }
                 else
                 {
-                    var pasted = _insertion.PasteAndRestore(
-                        CleanupService.KeepOuterWhitespace(sel.Text!, result), _targetWindow, sel.Original);
-                    if (pasted != PasteResult.Pasted)
-                    {
-                        _selection.RestoreClipboard(sel);
-                        ReportPasteFailure(pasted);
-                    }
+                    var pasted = _insertion.Paste(CleanupService.KeepOuterWhitespace(sel.Text!, result), _targetWindow);
+                    if (pasted != PasteResult.Pasted) ReportPasteFailure(pasted);
                 }
             }
             catch (OperationCanceledException)
             {
-                // Échap pendant l'appel réseau : Cancel() a déjà remis l'état et le visuel à Idle ;
-                // il reste à rendre son presse-papiers à l'utilisateur (il contient encore la sélection).
-                _selection.RestoreClipboard(sel);
+                // Échap pendant l'appel réseau : Cancel() a déjà remis l'état et le visuel à Idle.
             }
             catch (OpenRouterException ex)
             {
-                _selection.RestoreClipboard(sel);
                 ReportError(ex.Message);
-                if (ex.IsUnauthorized) OpenSettingsRequested?.Invoke();
+                if (ex.IsUnauthorized) KeyRefused?.Invoke(ex.IsGroqKey);
             }
             catch
             {
-                _selection.RestoreClipboard(sel);
                 ReportError("Une erreur est survenue, réessaie.");
             }
         }
@@ -252,7 +229,7 @@ public partial class DictationController
         // Une ouverture de micro précédente est encore en cours (Échap pendant l'ouverture lente d'un micro
         // Bluetooth) : StartListening refuserait l'écoute plus bas, après avoir affiché le spinner (jamais
         // retiré) et capturé la sélection pour rien. On ne lance donc rien, comme le fait la dictée.
-        if (_micOpening) return;
+        if (_micOpening) { ReportMicStillOpening(); return; }
         _state = State.Working;
         try
         {
@@ -285,13 +262,10 @@ public partial class DictationController
             _state = State.Idle;
             StartListening(Mode.Command, 0, style);
 
-            // Si l'écoute n'a pas démarré (pas de clé API), StartListening est sorti tôt sans passer _mode à Command :
-            // les nettoyages ultérieurs (conditionnés à _mode == Command) ne restaureraient jamais le presse-papiers.
-            // On le restaure ici et on oublie la sélection capturée. (Le cas « micro indisponible », lui, est
-            // asynchrone depuis V8-G : _state passe à Listening avant ce résultat, donc géré dans OnMicOpened.)
+            // Écoute non démarrée (pas de clé API) : oublier la sélection capturée. (Le cas « micro indisponible »
+            // est asynchrone : _state passe à Listening avant ce résultat, donc géré dans OnMicOpened.)
             if (_state != State.Listening)
             {
-                if (_commandSelection is not null) _selection.RestoreClipboard(_commandSelection);
                 _commandSelection = null;
                 _activeStyle = null;
             }
@@ -302,11 +276,7 @@ public partial class DictationController
             // soit en Idle ci-dessus). Une exception imprévue avant ce point laisserait sinon _state bloqué
             // sur Working pour toujours (spinner permanent, Échap non enregistré, aucun raccourci actif).
             ReportError("Une erreur est survenue, réessaie.");
-            if (_commandSelection is not null)
-            {
-                _selection.RestoreClipboard(_commandSelection);
-                _commandSelection = null;
-            }
+            _commandSelection = null;
             _activeStyle = null;
             _state = State.Idle;
         }

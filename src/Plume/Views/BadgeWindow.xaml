@@ -5,60 +5,63 @@
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" AllowsTransparency="True" Background="Transparent"
         Title="Plume" AutomationProperties.Name="Pastille Plume">
-    <!-- Fenêtre 72 px, pastille 44 px centrée : la marge transparente laisse la place
-         au grossissement au survol ET au halo bleu (écoute/traitement) sans être coupés. -->
+    <!-- Fenêtre 72 px (la position enregistrée est celle de la fenêtre), pastille 44 px centrée : la marge
+         transparente laisse la place au halo d'état. Au repos, la pastille est dessinée à 26 px (UpdateSize). -->
     <Grid Background="Transparent">
-        <Grid x:Name="Card" Width="44" Height="44" HorizontalAlignment="Center" VerticalAlignment="Center"
-              Cursor="Hand" Opacity="0.85" RenderTransformOrigin="0.5,0.5"
-              MouseEnter="Card_MouseEnter" MouseLeave="Card_MouseLeave">
-            <Grid.RenderTransform>
-                <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
-            </Grid.RenderTransform>
+        <Grid x:Name="Zone" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+              MouseEnter="Zone_MouseEnter" MouseLeave="Zone_MouseLeave">
+            <!-- Zone cliquable un peu plus large que le dessin au repos, hors de Card pour ne pas suivre son opacité. -->
+            <Ellipse Width="36" Height="36" Fill="{DynamicResource BadgeHitBrush}"/>
+            <Grid x:Name="Card" Width="44" Height="44" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="CardScale" ScaleX="1" ScaleY="1"/>
+                </Grid.RenderTransform>
 
-            <!-- Halo d'état (écoute/traitement) porté par une ellipse dédiée, DERRIÈRE le contenu : l'effet
-                 n'est pas recalculé à chaque mouvement des barres de niveau (25 fois/s pendant l'écoute). -->
-            <Ellipse x:Name="Halo" Fill="{DynamicResource BadgeOverlayBrush}" Visibility="Collapsed"/>
+                <!-- Halo d'état (écoute/traitement) porté par une ellipse dédiée, DERRIÈRE le contenu : l'effet
+                     n'est pas recalculé à chaque mouvement des barres de niveau (25 fois/s pendant l'écoute). -->
+                <Ellipse x:Name="Halo" Fill="{DynamicResource BadgeOverlayBrush}" Visibility="Collapsed"/>
 
-            <!-- Repos : logo Plume plein rond -->
-            <Ellipse x:Name="Glyph">
-                <Ellipse.Fill>
-                    <ImageBrush x:Name="LogoBrush" Stretch="UniformToFill"
-                                RenderOptions.BitmapScalingMode="HighQuality"/>
-                </Ellipse.Fill>
-            </Ellipse>
+                <!-- Repos : logo Plume plein rond -->
+                <Ellipse x:Name="Glyph">
+                    <Ellipse.Fill>
+                        <ImageBrush x:Name="LogoBrush" Stretch="UniformToFill"
+                                    RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Ellipse.Fill>
+                </Ellipse>
 
-            <!-- Écoute : fond sombre + 3 barres vertes (aucun texte). Au survol : ■ (stop). -->
-            <Grid x:Name="ListenGlyph" Visibility="Collapsed">
-                <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
-                <StackPanel x:Name="ListenBars" Orientation="Horizontal"
-                            HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Rectangle x:Name="Bar1" Width="4" Height="10" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
-                    <Rectangle x:Name="Bar2" Width="4" Height="18" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
-                    <Rectangle x:Name="Bar3" Width="4" Height="12" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
-                </StackPanel>
-                <TextBlock x:Name="ListenStop" Text="■" FontSize="15" Foreground="{DynamicResource BadgeStopBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-            </Grid>
+                <!-- Écoute : fond sombre + 3 barres vertes (aucun texte). Au survol : ■ (stop). -->
+                <Grid x:Name="ListenGlyph" Visibility="Collapsed">
+                    <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
+                    <StackPanel x:Name="ListenBars" Orientation="Horizontal"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Rectangle x:Name="Bar1" Width="4" Height="10" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
+                        <Rectangle x:Name="Bar2" Width="4" Height="18" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
+                        <Rectangle x:Name="Bar3" Width="4" Height="12" RadiusX="2" RadiusY="2" Margin="2,0" Fill="{DynamicResource GreenBrush}"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ListenStop" Text="■" FontSize="15" Foreground="{DynamicResource BadgeStopBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                </Grid>
 
-            <!-- Traitement : fond sombre + arc violet en rotation (aucun texte) -->
-            <Grid x:Name="BusyGlyph" Visibility="Collapsed">
-                <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
-                <Canvas Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"
-                        RenderTransformOrigin="0.5,0.5">
-                    <Canvas.RenderTransform>
-                        <RotateTransform x:Name="SpinRot"/>
-                    </Canvas.RenderTransform>
-                    <Path Stroke="{DynamicResource VioletBrush}" StrokeThickness="2.4"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Data="M 9,1 A 8,8 0 1 1 1,9"/>
-                </Canvas>
-            </Grid>
+                <!-- Traitement : fond sombre + arc violet en rotation (aucun texte) -->
+                <Grid x:Name="BusyGlyph" Visibility="Collapsed">
+                    <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
+                    <Canvas Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.5">
+                        <Canvas.RenderTransform>
+                            <RotateTransform x:Name="SpinRot"/>
+                        </Canvas.RenderTransform>
+                        <Path Stroke="{DynamicResource VioletBrush}" StrokeThickness="2.4"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M 9,1 A 8,8 0 1 1 1,9"/>
+                    </Canvas>
+                </Grid>
 
-            <!-- Erreur : fond sombre + « ! » rouge, affiché environ 2 s après un échec. -->
-            <Grid x:Name="ErrorGlyph" Visibility="Collapsed">
-                <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
-                <TextBlock Text="!" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource BadgeErrorBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <!-- Erreur : fond sombre + « ! » rouge, affiché environ 2 s après un échec. -->
+                <Grid x:Name="ErrorGlyph" Visibility="Collapsed">
+                    <Ellipse Fill="{DynamicResource BadgeOverlayBrush}"/>
+                    <TextBlock Text="!" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource BadgeErrorBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
